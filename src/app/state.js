@@ -40,19 +40,6 @@ export async function init() {
     state[k] = doc && doc.format === defaults[k].format ? doc : defaults[k];
   }
   state.defaults = defaults;
-  // A saved field with no drawn lines (lines cleared, maybe only stray strokes left by scrolling on a phone) opens as
-  // the sample field instead. The field tab keeps the saved one one undo step away (state.emptyTrackSaved).
-  if (state.track !== defaults.track && !state.track.pieces?.some(p => (p.segs?.length || p.grid || p.circle) && !isStray(p))) {
-    state.emptyTrackSaved = state.track;
-    state.track = JSON.parse(JSON.stringify(defaults.track));
-  }
-}
-/**
- * A piece that is one single free-hand stroke: what a finger scrolling over the field drew on a phone before the
- * field was locked for scrolling (version 0.4.1). A field made only of such strokes does not count as drawn.
- */
-function isStray(p) {
-  return !p.grid && !p.circle && (p.segs || []).length === 1 && !!p.segs[0].points;
 }
 
 export function set(kind, doc) {

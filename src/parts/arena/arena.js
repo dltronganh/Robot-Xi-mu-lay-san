@@ -1582,12 +1582,6 @@ export function mountArena(root) {
   // history listens to the document, not to each tool. Snapshots only: the simulation core is untouched.
   const hist = new History(100);
   let shownSnap = History.snap(state.track); // the track as last committed (drags change state.track before that)
-  if (state.emptyTrackSaved) {
-    // the saved field had no lines: the sample opened instead; one undo brings the saved field back
-    hist.record(History.snap(state.emptyTrackSaved), shownSnap);
-    state.emptyTrackSaved = null;
-    setTimeout(() => toast('Sân đã lưu không có đường đua (chỉ có nét vẽ tay lẻ) nên trang mở sân mẫu. Muốn sân cũ: Hoàn tác.'), 0);
-  }
   let replaying = false;
   function trackChanged() {
     const now = History.snap(state.track);
