@@ -11,6 +11,12 @@ Cột bên phải tab **2 · Sân**: chạy robot, chọn mức "đời thật",
 - **+10 ms**: chạy thêm 10 mili giây rồi dừng, để xem từng bước.
 - **Tốc độ**: **×1** (bằng thời gian thật), **×4**, **nhanh nhất**.
 
+Phím tắt (khi con trỏ không nằm trong ô nhập hay trên một nút):
+
+- **Space** (phím cách): **Chạy** / **Tạm dừng** / **Chạy tiếp**. Khi sân đang phóng to, giữ Space rồi kéo chuột là dời khung nhìn,
+  không chạy xe.
+- **Esc**: **Dừng** (khi đang chạy hoặc đang tạm dừng giữa chừng). Đang vẽ dở một nét thì Esc kết thúc nét trước.
+
 Sửa bất cứ gì (sân, code, robot, cài đặt) thì lần chạy sau bắt đầu lại từ đầu. Sửa sân sau một lần chạy thì ô **Kết quả** mờ đi kèm
 dòng "Sân đã đổi, bấm Chạy để chấm lại". Lúc xe đang chạy thì không sửa được sân: bấm một công cụ thì xe tạm dừng trước.
 

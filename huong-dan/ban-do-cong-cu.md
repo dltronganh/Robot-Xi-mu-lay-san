@@ -13,7 +13,7 @@ Thanh công cụ có ba hàng:
    | Công cụ | Dùng để |
    |---|---|
    | **Vẽ đường** | vẽ vạch cho robot chạy theo |
-   | **Sửa** | kéo tay nắm để sửa vạch đã vẽ; bấm một đoạn để đổi kiểu, màu, độ dày của nó |
+   | **Sửa** | kéo tay nắm để sửa vạch đã vẽ; bấm một đoạn để đổi kiểu, màu, độ dày vạch kẻ của nó |
    | **Tẩy** | xoá một đoạn vạch (hoặc cả vạch), đích, đèn, vật cản |
    | **Đặt: Xe** | đặt chỗ và hướng xe lúc bắt đầu |
    | **Đặt: Đích** | đặt vạch đích (xe chạm là hoàn thành) |
@@ -39,7 +39,8 @@ Kết quả mờ đi kèm dòng "Sân đã đổi, bấm Chạy để chấm l�
 
 ## 1. Vẽ đường
 
-Bấm **Vẽ đường**. Hàng tuỳ chọn hiện ra với **Cách vẽ** (Tay, Thẳng, Nối cong, Cong, Tròn, Lưới) và kiểu vạch (Kiểu, Màu, Độ dày).
+Bấm **Vẽ đường**. Hàng tuỳ chọn hiện ra: dòng trên là **Cách vẽ** (Tay, Thẳng, Nối cong, Cong, Tròn, Lưới; chọn Lưới thì thêm **Ô lưới**), dòng
+dưới luôn là dáng vạch: **Kiểu vạch**, **Màu vạch**, **Độ dày vạch kẻ**.
 
 Mỗi vạch là một mảnh riêng. **Ô đỏ** là đầu cuối của một vạch: bắt đầu vẽ ở ô đỏ thì vẽ tiếp vạch đó; bắt đầu ở chỗ khác thì thành
 vạch mới.
@@ -116,7 +117,7 @@ từng 1 mm, mặc định 200 × 200) và giữa chúng là nút **ổ khoá**:
    - **ô vuông**: dời một điểm (các đoạn hai bên đi theo);
    - **chấm tròn** trên cung hay vòng tròn: đổi độ cong, đổi bán kính;
    - **hình thoi**: chỉnh đường cong; ở lưới có hai hình thoi, một đổi **dài** của ô, một đổi **rộng** của ô.
-3. **Bấm lên một đoạn** (không phải tay nắm) để chọn nó: đoạn có viền xanh, hàng tuỳ chọn hiện **Kiểu**, **Màu**, **Độ dày** của đoạn
+3. **Bấm lên một đoạn** (không phải tay nắm) để chọn nó: đoạn có viền xanh, hàng tuỳ chọn hiện **Kiểu**, **Màu**, **Độ dày vạch kẻ** của đoạn
    đó và nút **Xoá đoạn này**. Ví dụ muốn bỏ một khe: chọn đoạn khe, đổi **Kiểu** sang **Liền**.
 4. Mỗi lần kéo hay đổi là một bước hoàn tác.
 
@@ -124,12 +125,12 @@ từng 1 mm, mặc định 200 × 200) và giữa chúng là nút **ổ khoá**:
 
 Chưa làm được: dời cả một vạch một lần (mới dời từng điểm), xoay lưới.
 
-### Kiểu vạch, màu vạch, độ dày
+### Kiểu vạch, màu vạch, độ dày vạch kẻ
 
 - **Kiểu vạch**: **Liền**, **Đứt** (40 mm vạch, 30 mm trống), **Bỏ trống** (đoạn không có vạch, để làm khe: xe phải tự đi qua).
 - **Màu vạch**: **Mực đen** (mắt robot thấy rõ), **Bút dạ** (mắt người thấy đen, nhưng mắt hồng ngoại của robot gần như không thấy),
   **Mực trắng** (cho nền đen).
-- **Độ dày**: bấm nút có hình nét vạch, chọn trong danh sách các nét vẽ sẵn từ mảnh tới dày (10, 15, 19, 20, 25, 30, 40 mm; 19 mm là
+- **Độ dày vạch kẻ**: bấm nút có hình nét vạch, chọn trong danh sách các nét vẽ sẵn từ mảnh tới dày (10, 15, 19, 20, 25, 30, 40 mm; 19 mm là
   bề rộng băng keo điện), như danh sách độ dày nét của Word / PowerPoint. Mặc định 20 mm.
 
 Màu vạch tự theo màu nền mỗi khi sân đổi (nền trắng: mực đen; nền đen: mực trắng). Chọn màu gần màu nền thì có dòng nhắc "mắt dò khó

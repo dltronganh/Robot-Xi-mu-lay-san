@@ -297,10 +297,11 @@ export class View {
 
   /** Measuring bubble: dark box, light text (readable on white and on black floors). at 'top': centred on x. */
   bubble(text, x, y, at = 'pointer') {
-    const g = this.ctx;
+    // first line: the measurement (bold); further lines (after a line break): a quieter how-to, e.g. how to finish
+    const g = this.ctx, lines = String(text).split('\n');
     g.save();
-    g.font = '600 13px system-ui';
-    const w = g.measureText(text).width + 14, h = 24;
+    const font = i => (i ? '12px system-ui' : '600 13px system-ui');
+    const w = Math.max(...lines.map((t, i) => { g.font = font(i); return g.measureText(t).width; })) + 14, h = 24 + 17 * (lines.length - 1);
     let bx = at === 'top' ? x - w / 2 : x, by = y;
     // kept inside the field (not over the grey margin), or the canvas when the field is narrower than the bubble
     const fx0 = Math.max(0, this.ox), fy0 = Math.max(0, this.oy);
@@ -309,8 +310,8 @@ export class View {
     bx = Math.max(l + 4, Math.min(r - w - 4, bx)); by = Math.max(t + 4, Math.min(b - h - 4, by));
     g.fillStyle = 'rgba(28, 32, 38, 0.92)';
     g.beginPath(); g.roundRect ? g.roundRect(bx, by, w, h, 6) : g.rect(bx, by, w, h); g.fill();
-    g.fillStyle = '#fff'; g.textBaseline = 'middle';
-    g.fillText(text, bx + 7, by + h / 2 + 0.5);
+    g.textBaseline = 'middle';
+    lines.forEach((t, i) => { g.font = font(i); g.fillStyle = i ? '#c9d3df' : '#fff'; g.fillText(t, bx + 7, by + 12.5 + 17 * i); });
     g.restore();
   }
 

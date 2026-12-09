@@ -121,27 +121,28 @@ export function mountArena(root) {
           <span class="seg modes" role="group" aria-labelledby="ar-mode-l">
             ${DRAW_MODES.map(m => `<button type="button" class="mini" data-mode="${m.mode}" aria-pressed="false" title="${m.title}">${icon(m.icon)}<span>${m.text}</span></button>`).join('')}
           </span></span>
-        <span class="opt-sep" aria-hidden="true"></span>
-        <span class="tgroup"><span class="lbl" id="ar-style-l">Kiểu vạch</span><span data-slot="style"></span></span>
         <span class="tgroup cell-size" data-o="cellrow" role="group" aria-labelledby="ar-cell-l" hidden><span class="lbl" id="ar-cell-l">Ô lưới</span>
           <label>Dài <input data-k="cellu" type="number" min="50" max="1000" step="1" value="200" inputmode="numeric"></label>
           <button type="button" class="mini cell-lock" data-act="celllock" aria-pressed="true"></button>
           <label>Rộng <input data-k="cellv" type="number" min="50" max="1000" step="1" value="200" inputmode="numeric"> mm</label>
         </span>
+        <!-- the line's own look always starts a row of its own (it never wraps half-way) -->
+        <span class="row-break" aria-hidden="true"></span>
+        <span class="tgroup"><span class="lbl" id="ar-style-l">Kiểu vạch</span><span data-slot="style"></span></span>
         <label>Màu vạch <select data-k="ink" title="Mực đen: mắt hồng ngoại thấy rõ (dội lại 5 %). Bút dạ: mắt người thấy đen nhưng mắt hồng ngoại gần như không thấy (76 %). Mực trắng: cho nền đen."><option value="black">Mực đen</option><option value="stabilo">Bút dạ</option><option value="white">Mực trắng</option></select></label>
         <span class="ink-warn" data-o="inkwarn" role="status" hidden></span>
-        <span class="tgroup"><span class="lbl" id="ar-weight-l">Độ dày</span><span data-slot="weight"></span></span>
+        <span class="tgroup"><span class="lbl" id="ar-weight-l">Độ dày vạch kẻ</span><span data-slot="weight"></span></span>
         <span class="tgroup chain-acts" data-o="chainacts" hidden>
           <button type="button" class="mini" data-act="backpt" title="Bỏ điểm vừa đặt (chuột phải, Backspace)">${icon('undo-dot')}Lùi điểm</button>
           <button type="button" class="mini primary" data-act="donechain" title="Kết thúc nét (Enter, Esc, bấm đúp, bấm lại điểm cuối)">${icon('check')}Xong nét</button>
         </span>
       </div>
       <div class="toolbar small opts" data-ctx="edit" hidden>
-        <span data-o="esinfo">Kéo tay nắm để sửa. Bấm lên một đoạn để đổi kiểu, màu, độ dày của đoạn đó.</span>
+        <span data-o="esinfo">Kéo tay nắm để sửa. Bấm lên một đoạn để đổi kiểu, màu, độ dày vạch kẻ của đoạn đó.</span>
         <span class="tgroup es-props" data-o="esprops" hidden>
           <label>Kiểu <select data-k="es-style"><option value="solid">Liền</option><option value="dashed">Đứt</option><option value="none">Bỏ trống (khe)</option></select></label>
           <label>Màu <select data-k="es-ink"><option value="black">Mực đen</option><option value="stabilo">Bút dạ</option><option value="white">Mực trắng</option></select></label>
-          <span class="tgroup"><span class="lbl" id="ar-esweight-l">Độ dày</span><span data-slot="es-weight"></span></span>
+          <span class="tgroup"><span class="lbl" id="ar-esweight-l">Độ dày vạch kẻ</span><span data-slot="es-weight"></span></span>
           <button type="button" class="mini danger" data-act="es-del">${icon('trash-2')}Xoá đoạn này</button>
         </span>
       </div>
@@ -204,7 +205,7 @@ export function mountArena(root) {
         <h2>Chạy</h2>
         <div class="row run-buttons">
           <button data-run="toggle" class="primary"></button>
-          <button data-run="stop" title="Dừng hẳn, đưa xe về vạch xuất phát (giữ kết quả lần vừa chạy)">${ICONS.stop}<span>Dừng</span></button>
+          <button data-run="stop" title="Dừng hẳn, đưa xe về vạch xuất phát, giữ kết quả lần vừa chạy (phím Esc)" aria-keyshortcuts="Escape">${ICONS.stop}<span>Dừng</span></button>
           <button data-run="step" title="Chạy thêm 10 ms rồi tạm dừng">${ICONS.step}<span>+10 ms</span></button>
         </div>
         <p class="warn-note" data-o="nofinish" role="status" hidden>${icon('flag')}<span>Sân chưa có đích: xe vẫn chạy để thử code, nhưng không tính hoàn thành. Đặt đích bằng công cụ <b>Đích</b>.</span></p>
@@ -459,16 +460,33 @@ export function mountArena(root) {
     }
   }, { passive: false });
   // Pan: middle button drag, or hold Space and drag with the left button (works while drawing and while running).
-  let spaceDown = false, panning = null;
+  // Space pressed and let go without a drag runs or pauses the robot (like a media player); Esc stops a run.
+  // Neither key acts while a control has the focus: there Space presses that control and Esc closes what it opened.
+  let spaceDown = false, spacePanned = false, panning = null;
+  const KEY_OWNERS = 'button, input, select, textarea, summary, a, [role^="menuitem"], [contenteditable="true"]';
+  const keyIsFree = e => !root.hidden && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.(KEY_OWNERS);
   addEventListener('keydown', (e) => {
-    if (e.code !== 'Space' || root.hidden || view.zoom <= 1.001) return;
-    if (e.target !== canvas && e.target !== document.body) return; // Space still presses buttons and types in boxes
-    e.preventDefault(); if (!spaceDown) { spaceDown = true; canvas.classList.add('pan-ready'); }
+    if (e.code !== 'Space' || !keyIsFree(e)) return;
+    e.preventDefault(); // no page scroll
+    if (e.repeat || spaceDown) return;
+    spaceDown = true; spacePanned = false;
+    if (view.zoom > 1.001) canvas.classList.add('pan-ready');
   });
-  addEventListener('keyup', (e) => { if (e.code === 'Space') { spaceDown = false; canvas.classList.remove('pan-ready'); } });
+  addEventListener('keyup', (e) => {
+    if (e.code !== 'Space' || !spaceDown) return;
+    spaceDown = false; canvas.classList.remove('pan-ready');
+    if (!spacePanned && keyIsFree(e)) $('[data-run="toggle"]').click();
+  });
   addEventListener('blur', () => { spaceDown = false; canvas.classList.remove('pan-ready'); });
+  addEventListener('keydown', (e) => {
+    // Esc stops a run that is under way (running, or paused part-way); drawing, menus and selections use it first
+    if (e.key !== 'Escape' || e.defaultPrevented || !keyIsFree(e)) return;
+    if (!(running || (loaded && frame && frame.t > 0 && !done))) return;
+    e.preventDefault(); $('[data-run="stop"]').click();
+  });
   function panStart(e) {
     if (view.zoom <= 1.001 || !(e.button === 1 || (e.button === 0 && spaceDown))) return false;
+    if (spaceDown) spacePanned = true;
     e.preventDefault(); e.stopImmediatePropagation();
     panning = { id: e.pointerId, x: e.clientX, y: e.clientY };
     canvas.setPointerCapture(e.pointerId); canvas.classList.add('panning');
@@ -610,7 +628,7 @@ export function mountArena(root) {
   styleMenu.button.setAttribute('aria-describedby', 'ar-style-l');
   styleMenu.on(v => { lineStyle = v; showHint(); });
   // Line thickness: a list of drawn lines, thin to thick, each with its mm value (no word to confuse with a cell's width)
-  const weightMenu = menuButton({ items: WEIGHTS, radio: true, value: 20, label: 'Độ dày vạch', cls: 'style-btn weight-btn', fallback: weightItem,
+  const weightMenu = menuButton({ items: WEIGHTS, radio: true, value: 20, label: 'Độ dày vạch kẻ', cls: 'style-btn weight-btn', fallback: weightItem,
     face: it => `${it.pic}<span class="face-text">${it.text}</span>` });
   $('[data-slot="weight"]').replaceWith(weightMenu.el);
   weightMenu.button.setAttribute('aria-describedby', 'ar-weight-l');
@@ -1224,6 +1242,8 @@ export function mountArena(root) {
       if (drawMode === 'line') text = `Dài ${len} mm · ${turn} · ${KIND_TEXT[h.kind]}`;
       else if (drawMode === 'arc') text = (chain.before === null ? `Đoạn đầu là đoạn thẳng (từ điểm thứ hai mới nối cong) · Dài ${len} mm` : nx ? `Cung nối tiếp` : 'Cung quay gần trọn vòng') + `${extra} · ${KIND_TEXT[h.kind]}`;
       else text = (chain.bend ? 'Bấm điểm cuối của đường cong' : 'Bấm điểm uốn') + `${extra} · ${KIND_TEXT[h.kind]}`;
+      // a second line says how to finish: the stroke goes on press after press until the user ends it
+      text += coarse.matches ? '\nXong nét: chạm đúp, hoặc nút Xong nét' : '\nXong nét: Enter hoặc bấm đúp';
     } else if (shape) {
       const parts = shapeParts([h.x, h.y]), piece = { ...parts, width: st.width, ink: st.ink, style: 'solid' };
       for (const run of flattenPiece(piece)) view.previewPath(run.pts.map(P), w, st.style === 'none' ? 'solid' : st.style);
@@ -1239,7 +1259,7 @@ export function mountArena(root) {
     }
     view.snapMark(mx, my, h.kind !== 'free');
     if (coarse.matches) view.bubble(text, view.cssW / 2, 6, 'top'); else view.bubble(text, h.px + 16, h.py + 18);
-    out('measure').textContent = text;
+    out('measure').textContent = text.replace('\n', '. ');
   }
 
   // ---------- eraser: a segment, a whole piece, or a thing on the field; one undo step each ----------
@@ -1852,7 +1872,8 @@ export function mountArena(root) {
     if (face !== runFace) {
       runFace = face;
       b.innerHTML = face === 'pause' ? `${ICONS.pause}<span>Tạm dừng</span>` : `${ICONS.play}<span>${face === 'resume' ? 'Chạy tiếp' : 'Chạy'}</span>`;
-      b.title = face === 'pause' ? 'Tạm dừng (bấm lại để chạy tiếp)' : 'Chạy';
+      b.title = face === 'pause' ? 'Tạm dừng, bấm lại để chạy tiếp (phím Space)' : 'Chạy (phím Space)';
+      b.setAttribute('aria-keyshortcuts', 'Space');
     }
     $('[data-run="step"]').disabled = running;
     syncUndo();
