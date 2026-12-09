@@ -38,15 +38,51 @@ Sân là nơi vẽ đường đua và cho robot chạy. Sân nhìn từ trên xu
 
 ### Công cụ làm sân
 
-Thanh công cụ có năm nút, mỗi lúc chọn một:
+Thanh công cụ có sáu nút, mỗi lúc chọn một:
 
 | Nút | Làm gì |
 |---|---|
-| **Vẽ đường** | Kéo chuột (hoặc ngón tay) trên sân để vẽ. Nét mới nối tiếp từ điểm cuối của nét trước (ô đỏ). |
+| **Vẽ đường** | Vẽ vạch cho robot chạy, theo **Cách vẽ** đã chọn (xem dưới). Mỗi vạch là một mảnh riêng, đặt đâu cũng được; ô đỏ là đầu cuối của một vạch: bắt đầu vẽ ở ô đỏ thì vẽ tiếp vạch đó. |
 | **Xe xuất phát** | Kéo thân xe để dời. Kéo chấm tròn ở mũi xe để xoay (bắt góc mỗi 15°, giữ Shift để xoay tự do). Bấm chỗ khác trên sân để đưa xe tới đó. Có ô gõ **Vị trí x**, **y**, **Hướng** và nút **Xoay trái 15°**, **Xoay phải 15°**. |
 | **Đích** | Bấm lên đường để đặt vạch đích ca-rô: vạch tự nằm cắt ngang đường. Kéo để dời; **Xoay trái / phải 15°**, ô **Bề ngang vạch**, nút **Xoá đích**. Mỗi sân một đích; bất kỳ phần nào của thân xe chạm vạch là **hoàn thành**. Sân chưa có đích thì xe vẫn chạy để thử code, nhưng không tính hoàn thành (có dòng nhắc dưới nút Chạy). |
 | **Vật cản** | Kéo ở chỗ trống để thêm một hộp. Bấm vào hộp để chọn, kéo để dời. Robot có siêu âm sẽ "thấy" vật cản. |
 | **Đèn** | Bấm chỗ trống để thêm một đèn. Chọn **Loại đèn** và **Độ sáng trên sàn** (lux). Đèn chiếu vào làm mắt hồng ngoại bị nhiễu (từ mức mô phỏng 1), tuỳ loại đèn (xem dưới). |
+| **Tẩy** | Rê chuột lên vạch: phần sắp xoá **sáng đỏ**. Bấm để xoá **một đoạn** (một cạnh thẳng, một cung, một đường cong, một nét tay); xoá đoạn ở giữa thì vạch **tách đôi**. **Shift + bấm** (hoặc bật nút **Xoá cả vạch**, tiện trên điện thoại) xoá cả vạch. Lưới và vòng tròn xoá cả cái. Tẩy cũng xoá đích, đèn, vật cản. Mỗi lần xoá là một bước hoàn tác. |
+
+### Cách vẽ
+
+Khi chọn **Vẽ đường**, hàng tuỳ chọn có **Cách vẽ**:
+
+- **Tay**: kéo chuột hoặc ngón tay, vạch đi theo tay.
+- **Thẳng**: bấm từng điểm, mỗi lần bấm là một đoạn thẳng. Trong lúc vẽ có thể **gõ số**: gõ độ dài (mm), bấm **Tab** để gõ góc quay
+  (độ, dương là quay trái so với đoạn trước), rồi **Enter** để đặt điểm. **Chuột phải** hoặc **Backspace**: bỏ điểm vừa đặt (nút
+  **Lùi điểm**). Xong: **Enter**, **Esc**, bấm đúp, bấm lại điểm cuối, bấm vào điểm đầu để khép vòng, hoặc nút **Xong nét**. Cả vạch
+  vừa vẽ là một bước **Hoàn tác**.
+- **Nối cong**: bấm ở ô đỏ của một vạch có sẵn, rồi bấm điểm cuối: vạch nối tiếp bằng một **cung tròn** không gãy góc (tiếp tuyến với
+  đoạn trước). Bấm tiếp để nối thêm cung. Vạch mới thì đoạn đầu là đoạn thẳng.
+- **Cong**: mỗi đường cong cần hai lần bấm: **điểm uốn** (đường cong bị kéo về phía điểm này) rồi **điểm cuối**.
+- **Tròn**: bấm **tâm**, rồi bấm để chốt **bán kính**.
+- **Sửa**: hiện các **tay nắm** trên mọi vạch đã vẽ. Ô vuông: dời một điểm (các cạnh hai bên đi theo). Chấm tròn trên cung: đổi độ cong
+  (bán kính). Hình thoi trên đường cong: kéo tay nắm cong. Vòng tròn: ô vuông ở tâm để dời, chấm tròn để đổi bán kính. Lưới: ô vuông ở
+  góc để dời, chấm tròn ở góc đối diện để đổi số ô, hình thoi để đổi cỡ ô. Mỗi lần kéo là một bước hoàn tác.
+- **Lưới**: vạch kẻ ô bàn cờ như sân RoboCup Junior. Bấm **một góc**, bấm để chốt **bề ngang và hướng**, bấm để chốt **bề sâu**; số ô làm
+  tròn theo **Cỡ ô** (mặc định 300 mm).
+
+**Cua gắt:** khi vẽ cung, đường cong hay vòng tròn, bong bóng hiện **bán kính R**. Đoạn có R dưới 100 mm được tô **cam** trên sân (cua
+gắt), dưới 75 mm tô cam đậm (dưới mức tối thiểu của luật thi RobotChallenge). Bong bóng cũng nhắc khi R nhỏ hơn khoảng cách từ mắt dò
+tới trục bánh của xe.
+
+### Bắt điểm
+
+Hàng **Bắt điểm** có bốn nút bật / tắt (bật là tô xanh):
+
+- **Đầu mút**: dính vào đầu và cuối các vạch đã vẽ, để nối liền hoặc khép vòng.
+- **Góc 15°**: góc quay mỗi 15°, đo từ đoạn trước (đoạn đầu tiên đo từ trục ngang).
+- **Độ dài 10 mm**: độ dài đoạn thẳng tròn 10 mm (mặc định tắt).
+- **Lưới**: dính vào lưới ẩn (xem dưới).
+
+Khi nhiều loại cùng hợp, **Đầu mút** được ưu tiên, rồi **Góc** (độ dài làm tròn theo bước lưới), rồi **Lưới**. Giữ **Shift** để tạm tắt
+hết.
 
 ### Bắt điểm vào lưới
 
@@ -86,7 +122,7 @@ Khi chọn **Vẽ đường**, hàng tuỳ chọn bên dưới có:
 - **Màu vạch**: **Mực đen** (mắt hồng ngoại thấy rõ) hoặc **Bút dạ** (mắt người thấy đen, nhưng mắt hồng ngoại gần như không thấy,
   giống ngoài đời).
 - **Bề rộng**: 10 đến 40 mm, mặc định 20 mm.
-- **Xoá nét vừa vẽ**, **Xoá hết đường**.
+- **Xoá hết đường**. Muốn xoá một phần thì dùng **Tẩy**, hoặc **Hoàn tác** ngay sau khi vẽ.
 
 ### Hoàn tác
 
@@ -101,6 +137,8 @@ Nút **Sân** ở góc phải thanh công cụ:
 - **Sân thử**: bốn sân dựng sẵn để thử code dò line: **góc vuông**, **góc nhọn**, **nét đứt và khe**, **góc gấp, xe đặt lệch 30°**.
 - **Lưu sân vào máy**: tải sân về thành tệp `.json`. Giáo viên có thể vẽ một sân rồi gửi tệp này cho cả lớp.
 - **Mở sân từ máy…**: mở lại tệp `.json` đã lưu. Sân lưu từ bản cũ (chưa có đích) được tự đặt một vạch đích ở gần cuối đường.
+- **Nền trắng, vạch đen** / **Nền đen, vạch trắng**: đổi màu sân. Nền đen thì mọi vạch đen đổi thành **Mực trắng** (kiểu sân Robotrace).
+  Mắt hồng ngoại khi đó thấy vạch **sáng** hơn nền, nên code dò line phải đảo lại (ví dụ đổi mức `LINE`).
 - **Bắt điểm vào lưới 10 / 20 / 50 / 100 mm**, **Không bắt điểm vào lưới**: cỡ ô của lưới ẩn (xem trên). Lựa chọn này lưu trong trình
   duyệt, không lưu trong tệp sân.
 

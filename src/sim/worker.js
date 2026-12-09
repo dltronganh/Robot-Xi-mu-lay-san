@@ -57,7 +57,7 @@ self.onmessage = (ev) => {
         running = false; pendingSerial = '';
         session = new SimSession(m.payload);
         if (session.compileError) { post('error', { kind: 'compile', ...session.compileError }, m.id); return; }
-        post('ready', { route: { length: session.route.length }, frame: session.frame() }, m.id);
+        post('ready', { lines: session.runs.length, frame: session.frame() }, m.id);
         break;
       }
       case 'start':

@@ -1,0 +1,36 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "track-v3",
+ "title": "TrackDoc: sân (đơn vị mm, trục x sang phải, y lên trên, góc độ ngược chiều kim đồng hồ)",
+ "type": "object",
+ "required": ["format", "size", "floor", "inks", "pieces", "start"],
+ "properties": {
+  "format": { "const": "track-v3" },
+  "name": { "type": "string" },
+  "units": { "const": "mm" },
+  "size": { "type": "object", "required": ["w", "h"], "properties": { "w": { "type": "number", "exclusiveMinimum": 0 }, "h": { "type": "number", "exclusiveMinimum": 0 } } },
+  "floor": { "type": "object", "required": ["ir"], "properties": { "ir": { "type": "number", "minimum": 0, "maximum": 1, "description": "độ phản xạ hồng ngoại của nền" }, "color": { "type": "string" }, "surface": { "enum": ["paper", "concrete", "rubber-mat", "glossy"], "description": "mặt sàn, quyết định ma sát ở mức mô phỏng 2; mặc định paper" } } },
+  "inks": { "type": "object", "description": "loại bút: độ phản xạ hồng ngoại tách khỏi màu hiển thị",
+   "additionalProperties": { "type": "object", "required": ["ir"], "properties": { "ir": { "type": "number", "minimum": 0, "maximum": 1 }, "color": { "type": "string" }, "note": { "type": "string" } } } },
+  "pieces": { "type": "array", "description": "các mảnh vạch trên sân, đặt đâu cũng được (rời nhau, cắt nhau, kín, lưới); không có thứ tự tuyến",
+   "items": { "type": "object", "properties": {
+    "id": { "type": "string", "description": "tên mảnh" },
+    "from": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2, "description": "điểm đầu của chuỗi đoạn (mm)" },
+    "segs": { "type": "array", "description": "các đoạn nối tiếp từ điểm đầu; mỗi đoạn có đúng một hình: line, arc (+bulge), cubic hoặc points",
+     "items": { "type": "object", "properties": {
+      "line": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2, "description": "đoạn thẳng tới điểm này" },
+      "arc": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2, "description": "cung tròn tới điểm này" },
+      "bulge": { "type": "number", "description": "độ phồng của cung = tan(góc ở tâm / 4); 1 = nửa vòng; dương = ngược chiều kim đồng hồ (như DXF)" },
+      "cubic": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 }, "description": "đường cong Bézier bậc 3: tay nắm 1, tay nắm 2, điểm cuối" },
+      "points": { "type": "array", "items": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 }, "description": "nét vẽ tay: dãy điểm" },
+      "style": { "enum": ["solid", "dashed", "none"], "description": "liền / đứt / khe (không in, vẫn tính là trên đường)" }, "width": { "type": "number", "minimum": 1, "description": "mm, bề rộng vạch; mặc định của mảnh" }, "ink": { "type": "string", "description": "loại mực (khoá trong inks); mặc định của mảnh" }, "dash": { "type": "number", "exclusiveMinimum": 0, "description": "mm vạch của nét đứt, mặc định 40" }, "gap": { "type": "number", "exclusiveMinimum": 0, "description": "mm trống của nét đứt, mặc định 30" } } } },
+    "circle": { "type": "object", "required": ["center", "r_mm"], "description": "vòng tròn kín", "properties": { "center": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2, "description": "tâm (mm)" }, "r_mm": { "type": "number", "exclusiveMinimum": 0, "description": "bán kính (mm)" } } },
+    "grid": { "type": "object", "required": ["origin", "cell_mm", "cols", "rows"], "description": "lưới vạch (ô bàn cờ): rows + 1 vạch ngang, cols + 1 vạch dọc", "properties": { "origin": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2, "description": "góc gốc (mm)" }, "angle_deg": { "type": "number", "description": "góc xoay (độ, ngược chiều kim đồng hồ)" }, "cell_mm": { "type": "number", "exclusiveMinimum": 0, "description": "cỡ ô (mm), RCJ dùng 300" }, "cols": { "type": "integer", "minimum": 1, "description": "số ô theo chiều ngang" }, "rows": { "type": "integer", "minimum": 1, "description": "số ô theo chiều dọc" } } },
+    "style": { "enum": ["solid", "dashed", "none"], "description": "liền / đứt / khe (không in, vẫn tính là trên đường)" }, "width": { "type": "number", "minimum": 1, "description": "mm, bề rộng vạch; mặc định của mảnh" }, "ink": { "type": "string", "description": "loại mực (khoá trong inks); mặc định của mảnh" }, "dash": { "type": "number", "exclusiveMinimum": 0, "description": "mm vạch của nét đứt, mặc định 40" }, "gap": { "type": "number", "exclusiveMinimum": 0, "description": "mm trống của nét đứt, mặc định 30" } } } },
+  "start": { "type": "object", "required": ["x", "y"], "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "theta": { "type": "number", "description": "độ" } } },
+  "obstacles": { "type": "array", "items": { "type": "object", "required": ["points"], "properties": { "id": { "type": "string" }, "points": { "type": "array", "minItems": 3 }, "height": { "type": "number" }, "material": { "enum": ["hard", "soft"] } } } },
+  "lights": { "type": "array", "items": { "type": "object", "required": ["x", "y", "r", "kind", "lux"], "properties": { "id": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "r": { "type": "number", "description": "mm, bán kính vùng sáng (sáng đều trong vòng tròn)" }, "kind": { "enum": ["led", "fluorescent", "incandescent", "halogen", "sun"], "description": "loại đèn: quyết định lượng hồng ngoại trên mỗi lux (src/core/track.js LAMP_KINDS)" }, "lux": { "type": "number", "minimum": 0, "description": "độ rọi trên sàn, lux (mắt người)" }, "flicker": { "type": "number", "minimum": 0, "maximum": 1, "description": "độ sâu nhấp nháy 100 Hz (lõi dùng, giao diện không hiện)" } } } },
+  "finish": { "type": "object", "required": ["x", "y", "theta"], "description": "vạch đích: tối đa một; chạm vào là về đích. Không có thì về đích khi đi hết tuyến", "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "theta": { "type": "number", "description": "độ, hướng xe đi qua vạch" }, "length": { "type": "number", "exclusiveMinimum": 0, "description": "mm, bề ngang vạch (cắt ngang đường), mặc định 240" }, "depth": { "type": "number", "exclusiveMinimum": 0, "description": "mm, bề dày vạch ca-rô, mặc định 40" } } },
+  "ambient": { "type": "object", "properties": { "dc": { "type": "number", "minimum": 0 } } }
+ }
+}

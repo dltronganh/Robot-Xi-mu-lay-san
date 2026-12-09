@@ -16,7 +16,7 @@
 import { Rng } from '../core/rng.js';
 import { Hasher, hashDoc } from '../core/hash.js';
 import { sin, TAU } from '../core/dmath.js';
-import { buildRoute, FloorImage, ambientAt } from '../core/track.js';
+import { flattenTrack, LineIndex, FloorImage, ambientAt } from '../core/track.js';
 import { Scorer, DEFAULT_SCORING } from '../core/scorer.js';
 import { sincos, PI } from '../core/dmath.js';
 import { VirtualBoard, PROFILES, pinNumber } from '../board/board.js';
@@ -33,7 +33,7 @@ import { upgradeRobot, geometry, pinOf, checkRobot } from '../doc/robot.js';
 import { upgradeTrack } from '../doc/track.js';
 
 // 0.2.0: robot-v2 (geometry and wires), simulation levels, slip and battery modules, body-centred collision circle.
-export const CORE_VERSION = '0.3.0';
+export const CORE_VERSION = '0.4.0';
 const DEG = PI / 180;
 const TRACE_EVERY = 20;
 
@@ -56,8 +56,9 @@ export class SimSession {
     // still draws from its stream, so switching one model never shifts another model's noise.
     const rng = { child: name => new Rng(this.seed, name) };
     this.track = track;
-    this.route = buildRoute(track);
-    this.floor = new FloorImage(track, 1);
+    this.runs = flattenTrack(track);
+    this.lines = new LineIndex(this.runs);
+    this.floor = new FloorImage(track, 1, this.runs);
     this.temperature = run.environment?.temperature ?? 30;
     const s0 = track.start;
     const th = (s0.theta ?? 0) * DEG;
@@ -87,10 +88,10 @@ export class SimSession {
 
     const scoring = { ...DEFAULT_SCORING, ...(run.scoring || {}) };
     if (scoring.offLineDist === null) {
-      const lw = track.route.strokes.find(s => s.style !== 'none')?.width ?? 20;
+      const lw = this.runs.find(r => r.seg.length)?.seg.find(s => s.style !== 'none')?.width ?? 20;
       scoring.offLineDist = g.width / 2 + lw / 2;
     }
-    this.scorer = new Scorer(this.route, track, scoring, { back: g.back, front: g.front, width: g.width });
+    this.scorer = new Scorer(this.lines, track, scoring, { back: g.back, front: g.front, width: g.width });
 
     this.runtime = createRuntime(program.language, this.board, rng.child('program'));
     const r = this.runtime.load(program.source);
@@ -194,7 +195,6 @@ export class SimSession {
       v: this.pose.v, w: this.pose.w,
       duty: this.duty || [0, 0], line: this.runtime.line, slipping: this.diff.slipping, bump: this.pose.bump,
       battery: { volts: this.battery.volts, pct: this.battery.chargePct, amps: this.battery.current, on: this.battery.on },
-      progress: this.scorer.completionPct,
       camera: this.cameras[0] ? { w: this.cameras[0].spec.width, h: this.cameras[0].spec.height, data: Array.from(this.cameras[0].frame) } : null,
     };
   }
@@ -205,7 +205,6 @@ export class SimSession {
       format: 'result-v1',
       completed: s.completed,
       hasFinish: s.hasFinish, // no finish line: a trial run, neither completed nor failed on the screen
-      completionPct: Math.round(s.completionPct * 10) / 10,
       time_s: s.time === null ? null : Math.round(s.time * 1000) / 1000,
       reason: this.endReason ?? (this.done ? s.reason : 'running'),
       error: this.compileError || this.runtime.error || null,

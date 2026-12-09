@@ -7,6 +7,50 @@
 // Canvas 2D renderer for the field (display only; the simulation never reads pixels from here).
 // World: mm, y up. Canvas: px, y down.
 
+import { flattenTrack, flattenPiece, arcGeometry, pieceEnd, finishRect } from '../../core/track.js';
+
+/** Flattened lines of a track, kept per track object (a run redraws ~30 times a second; the track does not change). */
+const lineCache = new WeakMap();
+export function forgetLines(track) { lineCache.delete(track); }
+export function linesOf(track) {
+  let r = lineCache.get(track);
+  if (!r) { r = flattenTrack(track); lineCache.set(track, r); }
+  return r;
+}
+
+/** Smallest radius of curvature of a cubic Bezier (sampled), mm. */
+export function cubicMinRadius(p0, c1, c2, p1) {
+  let rmin = Infinity;
+  for (let k = 0; k <= 64; k++) {
+    const t = k / 64, u = 1 - t;
+    const dx = 3 * (u * u * (c1[0] - p0[0]) + 2 * u * t * (c2[0] - c1[0]) + t * t * (p1[0] - c2[0]));
+    const dy = 3 * (u * u * (c1[1] - p0[1]) + 2 * u * t * (c2[1] - c1[1]) + t * t * (p1[1] - c2[1]));
+    const ddx = 6 * (u * (c2[0] - 2 * c1[0] + p0[0]) + t * (p1[0] - 2 * c2[0] + c1[0]));
+    const ddy = 6 * (u * (c2[1] - 2 * c1[1] + p0[1]) + t * (p1[1] - 2 * c2[1] + c1[1]));
+    const cross = Math.abs(dx * ddy - dy * ddx), sp = Math.hypot(dx, dy);
+    if (cross > 1e-12 && sp > 1e-9) rmin = Math.min(rmin, sp ** 3 / cross);
+  }
+  return rmin;
+}
+/** Arcs, curves and circles with a radius under 100 mm: [{pts, r, width}] (pts flattened, mm). */
+function tightTurns(track) {
+  const out = [];
+  for (const p of track.pieces || []) {
+    if (p.circle) { if (p.circle.r_mm < 100) out.push({ pts: flattenPiece(p)[0].pts, r: p.circle.r_mm, width: p.width ?? 20 }); continue; }
+    if (!p.from) continue;
+    let pen = p.from;
+    for (const sg of p.segs || []) {
+      let r = Infinity;
+      if (sg.arc) r = arcGeometry(pen, sg.arc, sg.bulge || 0)?.r ?? Infinity;
+      else if (sg.cubic) r = cubicMinRadius(pen, sg.cubic[0], sg.cubic[1], sg.cubic[2]);
+      if (r < 100 && sg.style !== 'none') out.push({ pts: flattenPiece({ from: pen, segs: [sg] })[0].pts, r, width: sg.width ?? p.width ?? 20 });
+      const end = sg.line || sg.arc || sg.cubic?.[2] || sg.points?.at(-1);
+      if (end) pen = end;
+    }
+  }
+  return out;
+}
+
 const LAMP_SHORT = { led: 'LED', fluorescent: 'huỳnh quang', incandescent: 'sợi đốt', halogen: 'halogen', sun: 'nắng' };
 /** Light on the floor as Vietnamese text: "2.000 lux" (old track-v1 lamps have no lux). */
 export const luxText = L => (L.lux === undefined ? '? lux' : `${Math.round(L.lux).toLocaleString('vi-VN')} lux`);
@@ -83,22 +127,36 @@ export class View {
         this.label(`đèn ${L.id || i + 1} · ${LAMP_SHORT[L.kind] || 'đèn'} · ${luxText(L)}`, cx + 8, cy + 20);
       }
     });
-    // route, stroke by stroke; dash phase follows the arc length so the picture matches the sensor image
-    let sAcc = 0;
-    for (const st of track.route.strokes) {
-      const ink = track.inks[st.ink] || { color: '#111' };
-      const pts = st.points;
-      g.lineCap = 'butt'; g.lineJoin = 'round';
-      if (st.style === 'none') {
-        if (showGaps) { g.strokeStyle = '#2f6aad'; g.lineWidth = 2; g.setLineDash([3, 5]); /* 5.6:1 on the white field (WCAG 1.4.11 needs 3:1) */ this.path(pts); g.stroke(); }
-      } else {
-        g.strokeStyle = ink.color; g.lineWidth = Math.max(1, st.width * s);
-        if (st.style === 'dashed') { g.setLineDash([st.dash * s, st.gap * s]); g.lineDashOffset = (sAcc % (st.dash + st.gap)) * s; }
-        else g.setLineDash([]);
-        this.path(pts); g.stroke();
+    // lines: every piece flattened by the core (the very same polylines the sensors see); consecutive segments of
+    // one style are stroked as one path, the dash phase follows the length along the piece
+    g.save(); g.beginPath(); g.rect(x0, y0, track.size.w * s, track.size.h * s); g.clip(); // lines stay on the field
+    for (const run of linesOf(track)) {
+      let i0 = 0;
+      while (i0 < run.seg.length) {
+        const st = run.seg[i0];
+        let i1 = i0; while (i1 + 1 < run.seg.length && run.seg[i1 + 1] === st) i1++;
+        const pts = run.pts.slice(i0, i1 + 2);
+        g.lineCap = 'butt'; g.lineJoin = 'round';
+        if (st.style === 'none') {
+          if (showGaps) { g.strokeStyle = '#2f6aad'; g.lineWidth = 2; g.setLineDash([3, 5]); /* 5.6:1 on the white field (WCAG 1.4.11 needs 3:1) */ this.path(pts); g.stroke(); }
+        } else {
+          const ink = track.inks[st.ink] || { color: '#111' };
+          g.strokeStyle = ink.color; g.lineWidth = Math.max(1, st.width * s);
+          if (st.style === 'dashed') { g.setLineDash([st.dash * s, st.gap * s]); g.lineDashOffset = (run.s[i0] % (st.dash + st.gap)) * s; }
+          else g.setLineDash([]);
+          if (run.closed && i0 === 0 && i1 === run.seg.length - 1) { this.path(pts); g.closePath(); } else this.path(pts);
+          g.stroke();
+        }
+        g.setLineDash([]);
+        i0 = i1 + 1;
       }
-      g.setLineDash([]);
-      for (let i = 1; i < pts.length; i++) sAcc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    }
+    g.restore();
+    // tight turns (radius under 100 mm) are tinted orange, so the student sees them without running
+    for (const t of tightTurns(track)) {
+      g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+      g.strokeStyle = t.r < 75 ? 'rgba(214, 69, 0, 0.75)' : 'rgba(255, 140, 0, 0.6)'; g.lineWidth = Math.max(4, t.width * s + 6);
+      this.path(t.pts); g.stroke(); g.restore();
     }
     if (track.finish) this.drawFinish(track.finish, finishOn);
     // obstacles
@@ -128,15 +186,17 @@ export class View {
       g.beginPath(); g.arc(sx, sy, 5, 0, Math.PI * 2); g.fill();
       g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 18 * Math.cos(a), sy + 18 * Math.sin(a)); g.stroke();
     }
-    // route end
-    const last = track.route.strokes.at(-1)?.points.at(-1);
-    if (last) { const [ex, ey] = this.px(last[0], last[1]); g.fillStyle = '#b3261e'; g.fillRect(ex - 5, ey - 5, 10, 10); }
+    // open ends of the pieces: drawing on from one of them continues that piece
+    for (const p of track.pieces || []) {
+      const e = pieceEnd(p);
+      if (e) { const [ex, ey] = this.px(e.x, e.y); g.fillStyle = '#b3261e'; g.fillRect(ex - 5, ey - 5, 10, 10); }
+    }
     g.restore();
   }
 
   /**
    * Finish line: a checkered band across the way, two rows of squares (like a race finish), drawn true to size.
-   * Picture only: the line sensors do not see it (src/core/track.js FloorImage paints the route only).
+   * Picture only: the line sensors do not see it (src/core/track.js FloorImage paints the line pieces only).
    */
   drawFinish(f, on = false) {
     const g = this.ctx, s = this.scale;
@@ -172,6 +232,59 @@ export class View {
     g.beginPath();
     if (snapped) { g.arc(x, y, 6, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill(); }
     else { g.arc(x, y, 3, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+  }
+
+  /** Preview of the next straight segment: a translucent band as wide as the line, with a thin dashed centre. */
+  previewLine(ax, ay, bx, by, w) {
+    const g = this.ctx;
+    g.save();
+    g.lineCap = 'round'; g.strokeStyle = 'rgba(123, 63, 184, 0.28)'; g.lineWidth = w;
+    g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+    g.strokeStyle = SNAP; g.lineWidth = 1.5; g.setLineDash([6, 4]);
+    g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+    g.restore();
+  }
+
+  /** Preview of a curved path (canvas points), same look as previewLine. */
+  previewPath(pts, w) {
+    if (pts.length < 2) return;
+    const g = this.ctx;
+    g.save();
+    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(123, 63, 184, 0.28)'; g.lineWidth = w;
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.stroke();
+    g.strokeStyle = SNAP; g.lineWidth = 1.5; g.setLineDash([6, 4]);
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.stroke();
+    g.restore();
+  }
+
+  /** What the eraser would take: lit up red. mark = {runs} | {finish} | {lamp} | {obstacle}. */
+  eraseMark(m) {
+    const g = this.ctx, s = this.scale;
+    g.save();
+    g.strokeStyle = 'rgba(214, 31, 31, 0.85)'; g.fillStyle = 'rgba(214, 31, 31, 0.25)'; g.lineCap = 'round'; g.lineJoin = 'round';
+    if (m.runs) for (const r of m.runs) { g.lineWidth = Math.max(6, (r.seg[0]?.width ?? 20) * s + 6); this.path(r.pts); g.stroke(); }
+    if (m.finish) { const f = finishRect(m.finish); const corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [f.cx + f.ux * f.hu * a - f.uy * f.hv * b, f.cy + f.uy * f.hu * a + f.ux * f.hv * b]); g.lineWidth = 3; this.path(corners); g.closePath(); g.fill(); g.stroke(); }
+    if (m.lamp) { const [cx, cy] = this.px(m.lamp.x, m.lamp.y); g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, Math.max(10, m.lamp.r * s), 0, Math.PI * 2); g.fill(); g.stroke(); }
+    if (m.obstacle) { g.lineWidth = 3; this.path(m.obstacle.points); g.closePath(); g.fill(); g.stroke(); }
+    g.restore();
+  }
+
+  /** Edit handles; the one under the pointer (or being dragged) larger. Curve handles show their arm. */
+  handles(list, hover, active) {
+    const g = this.ctx;
+    const same = (a, b) => a && b && a.type === b.type && a.pi === b.pi && a.si === b.si && a.vi === b.vi;
+    g.save();
+    for (const h of list) {
+      const [x, y] = this.px(h.x, h.y), big = same(h, hover) || same(h, active), r = big ? 8 : 6;
+      if (h.from) { const [fx, fy] = this.px(h.from[0], h.from[1]); g.strokeStyle = SNAP; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(fx, fy); g.lineTo(x, y); g.stroke(); g.setLineDash([]); }
+      g.fillStyle = '#ffffff'; g.strokeStyle = SNAP; g.lineWidth = 2;
+      g.beginPath();
+      if (h.shape === 'round') g.arc(x, y, r, 0, Math.PI * 2);
+      else if (h.shape === 'diamond') { g.moveTo(x, y - r - 1); g.lineTo(x + r + 1, y); g.lineTo(x, y + r + 1); g.lineTo(x - r - 1, y); g.closePath(); }
+      else g.rect(x - r, y - r, 2 * r, 2 * r);
+      g.fill(); g.stroke();
+    }
     g.restore();
   }
 

@@ -15,8 +15,10 @@ import { CATALOG } from '../../devices/catalog.js';
 import { rangeField, bindRange, ICONS, menuButton, linePic, rovingToolbar } from '../../app/ui.js';
 import { History } from '../../app/history.js';
 import { LAMP_KIND_LIST, newLamp } from '../../doc/track.js';
-import { lampLevel, LAMP_KINDS, projectOnRoute, buildRoute } from '../../core/track.js';
-import { luxText } from './render.js';
+import { eraseSegment, erasePiece, segStarts, segEnd, vertices, moveVertex, bulgeThrough, arcMiddle, setBulge, patchShape } from '../../doc/track-edit.js';
+import { lampLevel, LAMP_KINDS, flattenTrack, flattenPiece, LineIndex, pieceEnd } from '../../core/track.js';
+import { luxText, forgetLines, cubicMinRadius } from './render.js';
+import { snapPoint, typedPoint, tangentArc } from './snap.js';
 import { icon } from '../../ui/icons.js';
 
 const MODEL_LABELS = {
@@ -26,7 +28,37 @@ const MODEL_LABELS = {
 };
 
 // Test tracks for line followers: file name in examples/tracks/, menu text
-const GRID_STEPS = [10, 20, 50, 100, 0]; // snap grid choices, mm (0 = off)
+const GRID_STEPS = [10, 20, 50, 100, 0];
+// Ways of drawing a line (the options row of "Vẽ đường"); more come with the next steps of the drawing tools.
+const DRAW_MODES = [
+  { mode: 'hand', icon: 'pencil-line', text: 'Tay', title: 'Vẽ tay: kéo trên sân' },
+  { mode: 'line', icon: 'slash', text: 'Thẳng', title: 'Đoạn thẳng: bấm từng điểm; gõ số để nhập độ dài, Tab để nhập góc; Enter hoặc Esc để xong' },
+  { mode: 'arc', icon: 'route', text: 'Nối cong', title: 'Cung tròn nối tiếp: mỗi lần bấm là một cung tiếp tuyến với đoạn trước (không gãy góc)' },
+  { mode: 'curve', icon: 'spline', text: 'Cong', title: 'Đường cong: bấm điểm uốn, rồi bấm điểm cuối' },
+  { mode: 'circle', icon: 'circle', text: 'Tròn', title: 'Vòng tròn: bấm tâm, rồi bấm để chốt bán kính' },
+  { mode: 'grid', icon: 'grid-3x3', text: 'Lưới', title: 'Lưới vạch (bàn cờ): bấm góc, bấm để chốt bề ngang và hướng, bấm để chốt bề sâu' },
+  { mode: 'edit', icon: 'move', text: 'Sửa', title: 'Sửa vạch đã vẽ: kéo các tay nắm (điểm, độ cong của cung, tâm và bán kính, góc và cỡ ô của lưới)' },
+];
+// Snap kinds, each one on or off (kept in this browser)
+const SNAPS = [
+  { key: 'end', text: 'Đầu mút', title: 'Bắt vào đầu và cuối các vạch đã vẽ (để nối liền, khép vòng)' },
+  { key: 'angle', text: 'Góc 15°', title: 'Góc quay mỗi 15°, đo từ đoạn trước' },
+  { key: 'length', text: 'Độ dài 10 mm', title: 'Độ dài đoạn thẳng tròn 10 mm' },
+  { key: 'grid', text: 'Lưới', title: 'Bắt vào lưới ẩn (cỡ ô chọn trong menu Sân)' },
+];
+const SNAP_KEY = 'mo-phong-robot:snaps';
+// Inks a track may need (copied into the track when first used). White on a black floor is the Robotrace style.
+const INK_LIBRARY = {
+  black: { ir: 0.05, color: '#111111', note: 'mực vẽ đen 4-6 % ([CB] §1.2)' },
+  stabilo: { ir: 0.76, color: '#1a1a1a', note: 'bút dạ đen Stabilo: mắt người thấy đen, hồng ngoại thấy 76 % ([CB] §1.2)' },
+  white: { ir: 0.9, color: '#f4f4f4', note: 'vạch trắng trên nền đen (Robotrace); độ phản xạ hồng ngoại: giả định' },
+};
+// Floor colours: white floor with black lines, or black floor with white lines (Robotrace)
+const FLOORS = {
+  white: { ir: 0.95, color: '#ffffff' },
+  black: { ir: 0.05, color: '#111111' }, // black mat: infrared reflectance assumed like black ink
+};
+const KIND_TEXT = { end: 'đầu mút', angle: 'góc 15°', grid: 'lưới', length: 'độ dài', free: 'tự do', typed: 'số gõ vào' }; // snap grid choices, mm (0 = off)
 const TEST_TRACKS = [['goc-vuong', 'góc vuông'], ['goc-nhon', 'góc nhọn'], ['net-dut', 'nét đứt và khe'], ['san-anh-ve', 'góc gấp, xe đặt lệch 30°']];
 
 const REASONS = {
@@ -45,6 +77,7 @@ export function mountArena(root) {
           <button type="button" data-tool="finish" class="tool">${icon('flag')}<span>Đích</span></button>
           <button type="button" data-tool="obstacle" class="tool">${icon('box')}<span>Vật cản</span></button>
           <button type="button" data-tool="lamp" class="tool">${icon('lightbulb')}<span>Đèn</span></button>
+          <button type="button" data-tool="erase" class="tool">${icon('eraser')}<span>Tẩy</span></button>
         </div>
         <span class="tb-push"></span>
         <span class="tgroup tb-actions">
@@ -56,11 +89,22 @@ export function mountArena(root) {
       <input type="file" accept=".json" data-io="import" hidden>
       <div class="opts-wrap">
       <div class="toolbar small opts" data-ctx="draw">
-        <span class="lbl" id="ar-style-l">Kiểu vạch</span><span data-slot="style"></span>
-        <label>Màu vạch <select data-k="ink" title="Mực đen: mắt hồng ngoại thấy 5 % ánh sáng dội lại. Bút dạ: 76 %, gần như giấy trắng."><option value="black">Mực đen (mắt thấy rõ)</option><option value="stabilo">Bút dạ (mắt hồng ngoại gần như không thấy)</option></select></label>
+        <span class="tgroup"><span class="lbl" id="ar-mode-l">Cách vẽ</span>
+          <span class="seg modes" role="group" aria-labelledby="ar-mode-l">
+            ${DRAW_MODES.map(m => `<button type="button" class="mini" data-mode="${m.mode}" aria-pressed="false" title="${m.title}">${icon(m.icon)}<span>${m.text}</span></button>`).join('')}
+          </span></span>
+        <span class="tgroup"><span class="lbl" id="ar-style-l">Kiểu vạch</span><span data-slot="style"></span></span>
+        <label data-o="cellrow" hidden>Cỡ ô <input data-k="cell" type="number" min="50" max="1000" step="10" value="300"> mm</label>
+        <label>Màu vạch <select data-k="ink" title="Mực đen: mắt hồng ngoại thấy 5 % ánh sáng dội lại. Bút dạ: 76 %, gần như giấy trắng."><option value="black">Mực đen (mắt thấy rõ)</option><option value="stabilo">Bút dạ (mắt hồng ngoại gần như không thấy)</option><option value="white">Mực trắng (cho nền đen)</option></select></label>
         <label>Bề rộng <input data-k="width" type="number" min="10" max="40" step="1" value="20"> mm</label>
+        <span class="tgroup snaps" role="group" aria-labelledby="ar-snap-l"><span class="lbl" id="ar-snap-l">${icon('magnet')}Bắt điểm</span>
+          ${SNAPS.map(k => `<button type="button" class="mini snap" data-snap="${k.key}" aria-pressed="false" title="${k.title}">${k.text}</button>`).join('')}
+        </span>
+        <span class="tgroup chain-acts" data-o="chainacts" hidden>
+          <button type="button" class="mini" data-act="backpt" title="Bỏ điểm vừa đặt (chuột phải, Backspace)">${icon('undo-dot')}Lùi điểm</button>
+          <button type="button" class="mini primary" data-act="donechain" title="Kết thúc nét (Enter, Esc, bấm đúp, bấm lại điểm cuối)">${icon('check')}Xong nét</button>
+        </span>
         <span class="opts-end">
-          <button type="button" class="mini" data-act="poplast">${icon('undo-2')}Xoá nét vừa vẽ</button>
           <button type="button" class="mini" data-act="clear">${icon('trash-2')}Xoá hết đường</button>
         </span>
       </div>
@@ -70,6 +114,10 @@ export function mountArena(root) {
         <label>Hướng <input data-k="sth" type="number" step="1" min="-180" max="360"> °</label>
         <button type="button" class="mini" data-rot="-15">${icon('rotate-ccw')}Xoay trái 15°</button>
         <button type="button" class="mini" data-rot="15">${icon('rotate-ccw', { flip: true })}Xoay phải 15°</button>
+      </div>
+      <div class="toolbar small opts" data-ctx="erase" hidden>
+        <span>Bấm: xoá một đoạn vạch, hoặc đích, đèn, vật cản. Shift + bấm: xoá cả vạch.</span>
+        <button type="button" class="mini" data-act="wholepiece" aria-pressed="false" title="Xoá cả vạch thay vì một đoạn (như giữ Shift)">${icon('trash-2')}Xoá cả vạch</button>
       </div>
       <div class="toolbar small opts" data-ctx="finish" hidden>
         <span data-o="finfo" aria-live="polite"></span>
@@ -240,12 +288,16 @@ export function mountArena(root) {
 
   // ---------- drawing ----------
   function draw() {
+    if (drag || chain) forgetLines(state.track); // the track is being changed in place while drawing
     view.drawTrack(state.track, { selected: sel, hover, finishOn: tool === 'finish' });
     // Before a run (or while placing it) the real-size robot stands on the start pose; during a run, the live pose.
     const placing = tool === 'start' && !running && !(frame && frame.t > 0);
     if (frame && !placing) view.drawRobot(state.robot, frame);
     else view.drawRobotAt(state.robot, startPose(), { handle: placing });
     if (drag?.kind === 'stroke' && drag.ptr) drawMeasure(drag);
+    if (clickMode() && lineHover) drawLinePreview();
+    if (tool === 'erase' && eraseHover) view.eraseMark(eraseHover.mark);
+    if (tool === 'draw' && drawMode === 'edit') view.handles(editHandles(state.track), editHover, drag?.kind === 'handle' ? drag.h : null);
   }
   const startPose = () => { const s = state.track.start || { x: 0, y: 0 }; return { x: s.x, y: s.y, theta: (s.theta || 0) * Math.PI / 180 }; };
   // ---------- size and zoom: the whole field always fits the window, true to scale ----------
@@ -362,7 +414,7 @@ export function mountArena(root) {
   canvas.addEventListener('mousedown', (e) => { if (e.button === 1 && view.zoom > 1.001) e.preventDefault(); });
   // Keys on the field: + / - zoom, 0 fits the whole field (arrows stay for moving the selection).
   canvas.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || chain || shape) return; // while drawing by presses, digits are lengths
     if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomBy(1.25); }
     else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomBy(1 / 1.25); }
     else if (e.key === '0') { e.preventDefault(); view.fitAll(); syncZoom(); draw(); }
@@ -379,30 +431,50 @@ export function mountArena(root) {
     start: ['Kéo thân xe để dời, kéo chấm tròn ở mũi xe để xoay.', 'Xoay bắt góc mỗi 15°, giữ Shift để xoay tự do. Bấm chỗ khác trên sân để đưa xe tới đó. Bàn phím: mũi tên dời, Q / E xoay.'],
     obstacle: ['Kéo ở chỗ trống để thêm vật cản. Bấm vào vật cản để chọn, kéo để dời.', 'Xoá: bấm × cạnh vật đang chọn hoặc phím Delete.'],
     lamp: ['Bấm chỗ trống để thêm đèn. Bấm vào đèn để chọn, kéo để dời.', 'Xoá: bấm × cạnh đèn đang chọn hoặc phím Delete.'],
+    erase: ['Rê lên vạch: phần sắp xoá sáng đỏ. Bấm để xoá một đoạn; Shift + bấm xoá cả vạch.', 'Xoá đoạn ở giữa thì vạch tách đôi. Lưới và vòng tròn xoá cả cái. Mỗi lần xoá là một bước hoàn tác (Ctrl+Z).'],
     finish: ['Bấm lên đường để đặt đích: vạch tự nằm cắt ngang đường. Kéo để dời.', 'Mỗi sân một đích; xe chạm vạch là về đích. Chưa đặt đích thì về đích khi đi hết đường. Bàn phím: mũi tên dời, Q / E xoay, Delete xoá.'],
   };
   function showHint() {
     const h = out('hint');
-    if (tool === 'draw') {
-      h.textContent = (state.track.route.strokes.length ? 'Kéo trên sân để vẽ, đường nối tiếp từ điểm cuối (ô đỏ).'
+    if (tool === 'draw' && CLICK_MODES.has(drawMode)) {
+      const H = {
+        line: [chain ? 'Bấm điểm tiếp theo, hoặc gõ độ dài rồi Enter. Xong: Enter, Esc hoặc bấm lại điểm cuối.' : 'Bấm để đặt điểm đầu (bấm ở ô đỏ để vẽ tiếp vạch đó), rồi bấm từng điểm.',
+          'Gõ số = độ dài (mm), Tab = góc quay (°, dương là quay trái). Chuột phải hoặc Backspace: bỏ điểm vừa đặt. Giữ Shift: không bắt điểm.'],
+        arc: [chain ? 'Bấm điểm cuối của cung: cung tự nối tiếp, không gãy góc. Xong: Enter hoặc Esc.' : 'Bấm ở ô đỏ để nối cong từ một vạch có sẵn (đoạn đầu của vạch mới là đoạn thẳng).',
+          'Bán kính cua hiện trong bong bóng; dưới 100 mm là cua gắt, dưới 75 mm quá gắt so với luật thi.'],
+        curve: [chain ? (chain.bend ? 'Bấm điểm cuối của đường cong.' : 'Bấm điểm uốn: đường cong bị kéo về phía điểm này.') : 'Bấm để đặt điểm đầu của đường cong.',
+          'Mỗi đường cong cần hai lần bấm: điểm uốn rồi điểm cuối. Chuột phải: bỏ lần bấm vừa rồi.'],
+        circle: [shape ? 'Bấm để chốt bán kính.' : 'Bấm để đặt tâm vòng tròn.', 'Bán kính làm tròn theo bước lưới (hoặc 10 mm khi bật Độ dài).'],
+        grid: [!shape ? 'Bấm để đặt một góc của lưới.' : shape.pts.length === 1 ? 'Bấm để chốt bề ngang và hướng (số ô làm tròn theo cỡ ô).' : 'Bấm để chốt bề sâu.',
+          'Lưới vạch như sân RobotCup Junior (ô 300 mm). Cỡ ô chỉnh ở ô Cỡ ô.'],
+      }[drawMode];
+      h.textContent = H[0]; h.title = H[1];
+    } else if (tool === 'draw' && drawMode === 'edit') {
+      h.textContent = 'Kéo tay nắm để sửa: ô vuông dời điểm, chấm tròn đổi độ cong hay bán kính, hình thoi đổi tay nắm đường cong hay cỡ ô lưới.';
+      h.title = 'Mỗi lần kéo là một bước hoàn tác. Giữ Shift: không bắt điểm.';
+    } else if (tool === 'draw') {
+      h.textContent = (state.track.pieces.length ? 'Kéo ở chỗ trống để vẽ một vạch mới; bắt đầu kéo ở ô đỏ để vẽ tiếp vạch đó.'
         : 'Sân chưa có đường. Kéo trên sân để vẽ.') + STYLE_HINT[lineStyle];
       h.title = 'Mỗi lần kéo là một nét; Hoàn tác (Ctrl+Z) bỏ thao tác vừa làm.';
     } else { h.textContent = HINTS[tool][0]; h.title = HINTS[tool][1]; }
   }
   function setTool(name) {
+    if (chain || shape) finishChain();
     tool = name; sel = null;
     root.querySelectorAll('[data-tool]').forEach(x => { x.classList.toggle('on', x.dataset.tool === name); x.setAttribute('aria-pressed', x.dataset.tool === name); });
     $('[data-ctx="draw"]').hidden = name !== 'draw';
     $('[data-ctx="start"]').hidden = name !== 'start';
     $('[data-ctx="item"]').hidden = !['lamp', 'obstacle'].includes(name);
     $('[data-ctx="finish"]').hidden = name !== 'finish';
+    $('[data-ctx="erase"]').hidden = name !== 'erase';
+    eraseHover = null; editHover = null;
     out('lampopts').hidden = name !== 'lamp';
     if (name === 'lamp' || name === 'obstacle') {
       const what = name === 'lamp' ? 'đèn' : 'vật cản';
       out('addname').textContent = `Thêm ${what} giữa sân`;
       out('listname').textContent = `Danh sách ${what}`;
     }
-    canvas.style.cursor = ['lamp', 'obstacle', 'start', 'finish'].includes(name) ? 'pointer' : 'crosshair';
+    canvas.style.cursor = ['lamp', 'obstacle', 'start', 'finish', 'erase'].includes(name) ? 'pointer' : 'crosshair';
     showHint();
     syncSel(); draw();
   }
@@ -422,7 +494,8 @@ export function mountArena(root) {
     items: [{ value: 'reset', text: 'Về sân mẫu', icon: 'refresh-ccw' },
       ...TEST_TRACKS.map(([k, text]) => ({ value: 'test:' + k, text: 'Sân thử: ' + text, icon: 'map' })),
       { value: 'export', text: 'Lưu sân vào máy', icon: 'download' }, { value: 'import', text: 'Mở sân từ máy…', icon: 'folder-open' },
-      ...GRID_STEPS.map(g => ({ value: 'grid:' + g, text: g ? `Bắt điểm vào lưới ${g} mm` : 'Không bắt điểm vào lưới' }))],
+      ...GRID_STEPS.map(g => ({ value: 'grid:' + g, text: g ? `Bắt điểm vào lưới ${g} mm` : 'Không bắt điểm vào lưới' })),
+      { value: 'floor:white', text: 'Nền trắng, vạch đen' }, { value: 'floor:black', text: 'Nền đen, vạch trắng' }],
     label: 'Sân: về sân mẫu, sân thử, lưu, mở', faceHtml: `${icon('map')}<span class="long">Sân</span>`,
   });
   $('[data-slot="fieldmenu"]').replaceWith(fieldMenu.el);
@@ -431,6 +504,12 @@ export function mountArena(root) {
     GRID_STEPS.forEach((g, k) => {
       const li = fieldMenu.item('grid:' + g);
       li.setAttribute('role', 'menuitemradio'); li.setAttribute('aria-checked', String(g === gridStep));
+      li.classList.toggle('menu-sep', k === 0);
+    });
+    const black = state.track.floor.color === FLOORS.black.color;
+    ['white', 'black'].forEach((f, k) => {
+      const li = fieldMenu.item('floor:' + f);
+      li.setAttribute('role', 'menuitemradio'); li.setAttribute('aria-checked', String((f === 'black') === black));
       li.classList.toggle('menu-sep', k === 0);
     });
   }
@@ -577,17 +656,9 @@ export function mountArena(root) {
   function placeFinish(t, x, y, free = false) {
     const old = t.finish || { length: 240, depth: 40, theta: 0 };
     const f = { ...old, x: clampX(free ? x : snapE(x)), y: clampY(free ? y : snapE(y)) };
-    if (!free && t.route.strokes.length) {
-      const r = buildRoute(t);
-      if (r.pts.length > 1) {
-        const p = projectOnRoute(r, x, y, 0, Infinity);
-        if (p.dist <= 60) {
-          let i = 0; while (i < r.pts.length - 2 && r.s[i + 1] < p.s) i++;
-          const a = r.pts[i], b = r.pts[i + 1], L = r.s[i + 1] - r.s[i], k = L ? (p.s - r.s[i]) / L : 0;
-          f.x = Math.round(a[0] + (b[0] - a[0]) * k); f.y = Math.round(a[1] + (b[1] - a[1]) * k);
-          f.theta = normDeg(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI);
-        }
-      }
+    if (!free && t.pieces.length) {
+      const p = new LineIndex(flattenTrack(t)).nearest(x, y, 60); // on a line: centre on it, across it
+      if (p.dist <= 60) { f.x = Math.round(p.x); f.y = Math.round(p.y); f.theta = normDeg(p.dir * 180 / Math.PI); }
     }
     return f;
   }
@@ -595,7 +666,7 @@ export function mountArena(root) {
   function removeFinish() {
     if (!state.track.finish) return;
     const t = clone(state.track); delete t.finish; commit(t);
-    toast('Đã xoá đích: xe về đích khi đi hết đường.');
+    toast('Đã xoá đích: xe chạy thử, không tính hoàn thành.');
   }
   function syncFinish() {
     const f = state.track.finish;
@@ -614,17 +685,37 @@ export function mountArena(root) {
   // setting of this browser (not of the track), chosen in the field menu: 10 / 20 / 50 / 100 mm or off.
   const GRID_KEY = 'mo-phong-robot:grid-mm';
   let gridStep = (() => { const v = Number(localStorage.getItem(GRID_KEY) ?? 10); return [0, 10, 20, 50, 100].includes(v) ? v : 10; })();
-  const gridOn = e => gridStep > 0 && !e?.shiftKey;
+  const snaps = (() => { try { return { end: true, angle: true, length: false, grid: true, ...JSON.parse(localStorage.getItem(SNAP_KEY) || '{}') }; } catch { return { end: true, angle: true, length: false, grid: true }; } })();
+  const gridOn = e => gridStep > 0 && snaps.grid && !e?.shiftKey;
   function snapE(v, e) { return gridOn(e) ? Math.round(v / gridStep) * gridStep : Math.round(v); }
 
-  /** Direction (radians) of the last segment of a stroke, or null. */
-  function lastDir(st) {
-    const pts = st?.points || [];
-    for (let i = pts.length - 1; i > 0; i--) {
-      const [a, b] = [pts[i - 1], pts[i]];
-      if (a[0] !== b[0] || a[1] !== b[1]) return Math.atan2(b[1] - a[1], b[0] - a[0]);
-    }
-    return null;
+  /** Line style the next stroke takes: the one picked in the options row (a new stroke keeps it). */
+  function currentStyle() {
+    const st = { style: lineStyle, width: Number(val('width').value) || 20, ink: val('ink').value };
+    if (lineStyle === 'dashed') Object.assign(st, { dash: 40, gap: 30 });
+    return st;
+  }
+  const END_PX = 14; // a press this close (screen px) to the open end of a piece draws on from it
+  /** Open end of a piece under the pointer: {i, x, y, dir}, or null. */
+  function endNear(t, px, py) {
+    let best = null, bd = END_PX;
+    t.pieces.forEach((p, i) => {
+      const e = pieceEnd(p);
+      if (!e) return;
+      const [ex, ey] = view.px(e.x, e.y), d = pxDist(px, py, ex, ey);
+      if (d <= bd) { bd = d; best = { i, ...e }; }
+    });
+    return best;
+  }
+  /** A new free-hand segment of the given style for piece p (the piece's own width / ink are not repeated). */
+  /** Copies an ink into the track the first time a line uses it. */
+  function ensureInk(t, ink) { if (!t.inks[ink] && INK_LIBRARY[ink]) t.inks[ink] = { ...INK_LIBRARY[ink] }; }
+  function newSeg(p, st) {
+    const seg = { style: st.style, points: [] };
+    if (st.width !== p.width) seg.width = st.width;
+    if (st.ink !== p.ink) seg.ink = st.ink;
+    if (st.style === 'dashed') { seg.dash = st.dash; seg.gap = st.gap; }
+    return seg;
   }
   const coarse = matchMedia('(pointer: coarse)');
   /**
@@ -633,7 +724,7 @@ export function mountArena(root) {
    * top of the field, so the finger does not hide it. A small mark shows the grid point the stroke will end on.
    */
   function drawMeasure(d) {
-    const pts = d.t.route.strokes.at(-1).points, p = d.ptr;
+    const pts = [d.start, ...d.seg.points], p = d.ptr;
     let len = 0;
     for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     const [x0, y0] = pts[0], lastP = pts.at(-1);
@@ -649,6 +740,407 @@ export function mountArena(root) {
     out('measure').textContent = text;
   }
 
+  // ---------- way of drawing and snap switches ----------
+  let drawMode = 'hand';
+  function setMode(m) {
+    if (chain || shape) finishChain();
+    drawMode = m; lineHover = null;
+    out('cellrow').hidden = m !== 'grid';
+    root.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+    canvas.style.cursor = 'crosshair';
+    if (tool === 'draw') showHint();
+    draw();
+  }
+  root.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  function syncSnaps() {
+    root.querySelectorAll('[data-snap]').forEach(b => b.setAttribute('aria-pressed', String(!!snaps[b.dataset.snap])));
+    const g = $('[data-snap="grid"]');
+    g.textContent = gridStep ? `Lưới ${gridStep} mm` : 'Lưới (tắt)';
+    g.disabled = !gridStep; g.title = gridStep ? SNAPS[3].title : 'Lưới đang tắt trong menu Sân';
+  }
+  root.querySelectorAll('[data-snap]').forEach(b => b.addEventListener('click', () => {
+    snaps[b.dataset.snap] = !snaps[b.dataset.snap];
+    try { localStorage.setItem(SNAP_KEY, JSON.stringify(snaps)); } catch { /* storage may be blocked */ }
+    syncSnaps(); draw();
+  }));
+
+  // ---------- drawing by presses: straight, tangent arc, curve (a chain); circle, grid (a shape) ----------
+  // A chain (Thẳng, Nối cong, Cong) builds segments on a working copy of the track (shown live) and becomes one undo
+  // step when it ends: Enter, Esc, a double press, a press on the last point, closing on its first point, "Xong nét",
+  // or switching tool. Right press or Backspace takes the last press back. While drawing straight lines, digits set
+  // the next length (mm), Tab moves to the turn (degrees, + = left), Enter places it (like SketchUp's measurements
+  // box). Tròn (centre, then radius) and Lưới (corner, then width and direction, then depth) are shapes: the last
+  // press adds them as one piece, one undo step.
+  const CLICK_MODES = new Set(['line', 'arc', 'curve', 'circle', 'grid']);
+  const clickMode = () => tool === 'draw' && CLICK_MODES.has(drawMode);
+  let chain = null, shape = null, lineHover = null, tap = null;
+  const END_TOL_PX = 14;
+  const R_NOTE = 100, R_WARN = 75; // mm: tight-turn note and warning (RobotChallenge minimum 75 mm)
+  /** Every end of every chain piece (start and end), and the first point of the chain being drawn. */
+  function snapEnds(t) {
+    const out = [];
+    for (const p of t.pieces) {
+      if (p.grid || p.circle || !p.from) continue;
+      out.push(p.from);
+      const e = pieceEnd(p); if (e) out.push([e.x, e.y]);
+    }
+    if (chain) out.push(chain.first);
+    return out;
+  }
+  /** Snapped point under the pointer for the current mode and step. */
+  function linePoint(e, x, y) {
+    const t = chain ? chain.t : state.track;
+    let pen = null, before = null, angle = snaps.angle;
+    if (chain) {
+      pen = chain.bend || chain.pen; before = chain.bend ? null : chain.before;
+      if (drawMode === 'arc' && chain.before !== null) angle = false;        // the arc's end: grid / end only
+      if (drawMode === 'curve' && chain.bend) angle = false;                  // the curve's end: grid / end only
+    } else if (shape) {
+      pen = shape.pts.at(-1);
+      if (shape.kind === 'circle') angle = false;
+    }
+    const r = snapPoint([x, y], pen, before, snapEnds(t), {
+      end: snaps.end, angle, length: snaps.length, grid: snaps.grid, gridStep,
+      endTol: END_TOL_PX / view.scale, free: !!e?.shiftKey,
+    });
+    // a press in the grey margin around the field lands on the field's edge
+    const cx = Math.max(0, Math.min(t.size.w, r.x)), cy = Math.max(0, Math.min(t.size.h, r.y));
+    if (cx !== r.x || cy !== r.y) {
+      r.x = cx; r.y = cy;
+      if (pen) { r.len = Math.hypot(cx - pen[0], cy - pen[1]); r.dir = Math.atan2(cy - pen[1], cx - pen[0]) * 180 / Math.PI; }
+    }
+    return r;
+  }
+  function lineMove(e, x, y, px, py) { lineHover = { ...linePoint(e, x, y), px, py }; draw(); }
+  function lineDown(e, px, py) { tap = { id: e.pointerId, px, py }; canvas.setPointerCapture(e.pointerId); }
+  // the point is placed on release (a tap on a phone; a pinch with two fingers places nothing)
+  canvas.addEventListener('pointerup', (e) => {
+    if (!tap || tap.id !== e.pointerId || !clickMode()) { tap = null; return; }
+    const r = canvas.getBoundingClientRect(), moved = pxDist(e.clientX - r.left, e.clientY - r.top, tap.px, tap.py);
+    tap = null;
+    if (moved > 12) return;
+    const { x, y, px, py } = at(e);
+    lineHover = { ...linePoint(e, x, y), px, py };
+    press([lineHover.x, lineHover.y]);
+  });
+  function press(p) {
+    if (drawMode === 'circle' || drawMode === 'grid') shapePress(p);
+    else placeLinePoint(p);
+  }
+
+  // --- chains: straight, tangent arc, curve ---
+  function startChain(p) {
+    const t = clone(state.track), st = currentStyle();
+    // starting on the open end of a piece continues it; anywhere else is a new piece
+    const near = t.pieces.findIndex(pc => { const en = pieceEnd(pc); return en && Math.abs(en.x - p[0]) < 1e-6 && Math.abs(en.y - p[1]) < 1e-6; });
+    let pi, before = null;
+    if (near >= 0) { pi = near; before = pieceEnd(t.pieces[near]).dir; }
+    else {
+      const ids = new Set(t.pieces.map(q => q.id)); let n = t.pieces.length + 1; while (ids.has('p' + n)) n++;
+      t.pieces.push({ id: 'p' + n, from: [p[0], p[1]], width: st.width, ink: st.ink, segs: [] });
+      pi = t.pieces.length - 1;
+    }
+    ensureInk(t, st.ink);
+    chain = { t, pi, fresh: near < 0, n0: t.pieces[pi].segs.length, first: [p[0], p[1]], pen: [p[0], p[1]], before, bend: null, dirs: [], typed: { len: '', ang: '', field: 'len' } };
+    state.track = t;
+    syncChain(); draw();
+  }
+  /** The segment the next press would add (for the preview and for placing it). */
+  function nextSeg(p) {
+    const piece = chain.t.pieces[chain.pi], st = currentStyle();
+    const seg = newSeg(piece, st); delete seg.points;
+    if (drawMode === 'arc') {
+      const a = tangentArc(chain.pen, chain.before, p);
+      if (a?.tooTight) return null;
+      if (a) { seg.arc = [p[0], p[1]]; seg.bulge = Math.round(a.bulge * 1e6) / 1e6; return { seg, endDir: a.endDir, r: a.r }; }
+    }
+    if (drawMode === 'curve') {
+      if (!chain.bend) return null;
+      // one bend point: a quadratic curve through the pull of the bend point, stored as a cubic Bezier
+      const b = chain.bend, p0 = chain.pen;
+      const c1 = [p0[0] + 2 / 3 * (b[0] - p0[0]), p0[1] + 2 / 3 * (b[1] - p0[1])], c2 = [p[0] + 2 / 3 * (b[0] - p[0]), p[1] + 2 / 3 * (b[1] - p[1])];
+      const r3 = v => Math.round(v * 1000) / 1000;
+      seg.cubic = [[r3(c1[0]), r3(c1[1])], [r3(c2[0]), r3(c2[1])], [p[0], p[1]]];
+      return { seg, endDir: Math.atan2(p[1] - b[1], p[0] - b[0]), r: cubicMinRadius(p0, c1, c2, p) };
+    }
+    seg.line = [p[0], p[1]];
+    return { seg, endDir: Math.atan2(p[1] - chain.pen[1], p[0] - chain.pen[0]), r: Infinity };
+  }
+  function placeLinePoint(p) {
+    if (!chain) { startChain(p); return; }
+    const piece = chain.t.pieces[chain.pi];
+    if (Math.hypot(p[0] - chain.pen[0], p[1] - chain.pen[1]) < 0.5 && !chain.bend) { finishChain(); return; } // same point again: done
+    if (drawMode === 'curve' && !chain.bend) { chain.bend = [p[0], p[1]]; syncChain(); draw(); return; }
+    const nx = nextSeg(p);
+    if (!nx) { toast('Cung này quay gần trọn vòng: chọn điểm khác.'); return; }
+    piece.segs.push(nx.seg);
+    chain.dirs.push(chain.before);
+    chain.before = nx.endDir; chain.pen = [p[0], p[1]]; chain.bend = null;
+    chain.typed = { len: '', ang: '', field: 'len' };
+    if (Math.hypot(p[0] - chain.first[0], p[1] - chain.first[1]) < 0.5) { finishChain(); return; } // closed loop
+    forgetLines(state.track); syncChain(); draw();
+  }
+  function backPoint() {
+    if (shape) { shape.pts.pop(); if (!shape.pts.length) shape = null; syncChain(); draw(); return; }
+    if (!chain) return;
+    if (chain.bend) { chain.bend = null; draw(); return; }
+    const segs = chain.t.pieces[chain.pi].segs;
+    if (segs.length <= chain.n0) { cancelChain(); return; }
+    segs.pop();
+    const e = pieceEnd(chain.t.pieces[chain.pi]);
+    chain.pen = e ? [e.x, e.y] : chain.first;
+    chain.before = chain.dirs.pop() ?? null;
+    forgetLines(state.track); syncChain(); draw();
+  }
+  function cancelChain() { chain = null; state.track = JSON.parse(shownSnap); syncChain(); draw(); }
+  function finishChain() {
+    if (shape) { shape = null; syncChain(); draw(); }
+    if (!chain) return;
+    const c = chain; chain = null;
+    const piece = c.t.pieces[c.pi];
+    if (piece.segs.length === c.n0 && c.fresh) c.t.pieces.splice(c.pi, 1);
+    syncChain();
+    commit(c.t);
+  }
+  function syncChain() {
+    out('chainacts').hidden = !(chain || shape);
+    if (tool === 'draw') showHint();
+  }
+
+  // --- shapes: circle (centre, radius), grid (corner, width + direction, depth) ---
+  function shapeParts(p) {
+    const s0 = shape.pts[0];
+    if (shape.kind === 'circle') {
+      const step = snaps.length ? 10 : (snaps.grid && gridStep) ? gridStep : 1;
+      const r = Math.max(step, Math.round(Math.hypot(p[0] - s0[0], p[1] - s0[1]) / step) * step);
+      return { circle: { center: [s0[0], s0[1]], r_mm: r } };
+    }
+    const cell = cellSize();
+    const a = shape.pts[1] || p;
+    const ang = Math.atan2(a[1] - s0[1], a[0] - s0[0]);
+    const cols = Math.max(1, Math.round(Math.hypot(a[0] - s0[0], a[1] - s0[1]) / cell));
+    let rows = 1, origin = [s0[0], s0[1]];
+    if (shape.pts[1]) {
+      const d = -(p[0] - s0[0]) * Math.sin(ang) + (p[1] - s0[1]) * Math.cos(ang); // across, + = left of the width
+      rows = Math.max(1, Math.round(Math.abs(d) / cell));
+      if (d < 0) origin = [Math.round((s0[0] + Math.sin(ang) * rows * cell) * 1000) / 1000, Math.round((s0[1] - Math.cos(ang) * rows * cell) * 1000) / 1000];
+    }
+    return { grid: { origin, angle_deg: Math.round(ang * 180 / Math.PI * 1000) / 1000, cell_mm: cell, cols, rows } };
+  }
+  function shapePress(p) {
+    if (!shape) { shape = { kind: drawMode, pts: [[p[0], p[1]]] }; syncChain(); draw(); return; }
+    const need = shape.kind === 'circle' ? 2 : 3;
+    if (shape.pts.length + 1 < need) { shape.pts.push([p[0], p[1]]); draw(); return; }
+    const t = clone(state.track), st = currentStyle();
+    const ids = new Set(t.pieces.map(q => q.id)), pre = shape.kind === 'circle' ? 'c' : 'g';
+    let n = 1; while (ids.has(pre + n)) n++;
+    const piece = { id: pre + n, ...shapeParts(p), width: st.width, ink: st.ink, style: st.style === 'none' ? 'solid' : st.style };
+    if (piece.style === 'dashed') { piece.dash = 40; piece.gap = 30; }
+    ensureInk(t, st.ink);
+    t.pieces.push(piece);
+    shape = null; syncChain();
+    commit(t);
+  }
+  const cellSize = () => Math.max(50, Math.min(1000, Math.round(Number(val('cell').value) || 300)));
+
+  $('[data-act="backpt"]').onclick = () => { backPoint(); canvas.focus(); };
+  $('[data-act="donechain"]').onclick = () => { finishChain(); canvas.focus(); };
+  canvas.addEventListener('contextmenu', (e) => { if (clickMode()) { e.preventDefault(); backPoint(); } });
+  // keys while drawing by presses (unless a text box has the focus)
+  document.addEventListener('keydown', (e) => {
+    if (root.hidden || !clickMode() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    const k = e.key;
+    if (shape) {
+      if (k === 'Escape') { e.preventDefault(); shape = null; syncChain(); draw(); }
+      else if (k === 'Backspace') { e.preventDefault(); backPoint(); }
+      return;
+    }
+    if (!chain) { if (k === 'Escape') { lineHover = null; draw(); } return; }
+    const ty = chain.typed, typing = drawMode === 'line';
+    if (typing && (/^[0-9]$/.test(k) || ((k === '.' || k === ',') && !ty[ty.field].includes('.')) || (k === '-' && ty.field === 'ang' && !ty.ang))) {
+      e.preventDefault(); ty[ty.field] += k === ',' ? '.' : k; draw(); return;
+    }
+    if (typing && k === 'Tab') { e.preventDefault(); ty.field = ty.field === 'len' ? 'ang' : 'len'; draw(); return; }
+    if (k === 'Backspace') { e.preventDefault(); if (ty[ty.field]) { ty[ty.field] = ty[ty.field].slice(0, -1); draw(); } else backPoint(); return; }
+    if (k === 'Escape') { e.preventDefault(); if (ty.len || ty.ang) { chain.typed = { len: '', ang: '', field: 'len' }; draw(); } else finishChain(); return; }
+    if (k === 'Enter') {
+      e.preventDefault();
+      const L = parseFloat(ty.len);
+      if (typing && L > 0) {
+        const hoverDir = lineHover && lineHover.len ? lineHover.dir * Math.PI / 180 : (chain.before ?? 0);
+        const p = typedPoint(chain.pen, chain.before, L, ty.ang === '' || ty.ang === '-' ? null : parseFloat(ty.ang), hoverDir);
+        placeLinePoint([p.x, p.y]);
+      } else finishChain();
+    }
+  });
+
+  /** Radius words for the bubble, with the tight-turn note and the robot's eye distance. */
+  function radiusText(r) {
+    if (!isFinite(r)) return '';
+    const eyes = Math.max(0, ...state.robot.parts.filter(c => c.type === 'ir-array').map(c => c.forward_mm || 0));
+    let t = ` · R ${Math.round(r)} mm`;
+    if (r < R_WARN) t += ' · cua quá gắt (luật thi: R ≥ 75 mm)';
+    else if (r < R_NOTE) t += ' · cua gắt (nên R ≥ 100 mm)';
+    if (eyes && r < eyes) t += ` · nhỏ hơn khoảng mắt–trục bánh (${Math.round(eyes)} mm)`;
+    return t;
+  }
+  /** Preview of the next segment or shape at the snapped pointer, the snap mark and the measuring bubble. */
+  function drawLinePreview() {
+    let h = lineHover;
+    const st = currentStyle(), w = Math.max(1, st.width * view.scale);
+    // a typed length (and turn) shows where the point will go, not where the pointer is
+    if (chain && drawMode === 'line' && chain.typed.len && parseFloat(chain.typed.len) > 0) {
+      const ty = chain.typed, L = parseFloat(ty.len);
+      const p = typedPoint(chain.pen, chain.before, L, ty.ang === '' || ty.ang === '-' ? null : parseFloat(ty.ang), h.len ? h.dir * Math.PI / 180 : (chain.before ?? 0));
+      const dir = Math.atan2(p.y - chain.pen[1], p.x - chain.pen[0]) * 180 / Math.PI;
+      const turn = chain.before === null ? null : ((dir - chain.before * 180 / Math.PI) % 360 + 540) % 360 - 180;
+      h = { ...h, x: p.x, y: p.y, len: L, dir, turn, kind: 'typed' };
+    }
+    const [mx, my] = view.px(h.x, h.y);
+    const P = q => view.px(q[0], q[1]);
+    let text, extra = '';
+    if (chain) {
+      const nx = (drawMode !== 'curve' || chain.bend) ? nextSeg([h.x, h.y]) : null;
+      if (drawMode === 'curve' && !chain.bend) { const [ax, ay] = P(chain.pen); view.previewLine(ax, ay, mx, my, 2); }
+      else if (nx && !nx.seg.line) {
+        const run = flattenPiece({ from: chain.pen, segs: [nx.seg] })[0];
+        view.previewPath(run.pts.map(P), w);
+        if (chain.bend) { const [bx, by] = P(chain.bend); view.snapMark(bx, by, true); }
+        extra = radiusText(nx.r);
+      } else { const [ax, ay] = P(chain.pen); view.previewLine(ax, ay, mx, my, w); }
+      const ty = chain.typed, cur = f => (ty.field === f && drawMode === 'line' ? '▌' : '');
+      const len = ty.len ? `${ty.len}${cur('len')}` : `${Math.round(h.len || 0)}${cur('len')}`;
+      const turnVal = ty.ang ? ty.ang : h.turn === null || h.turn === undefined ? Math.round(h.dir || 0) : Math.round(h.turn);
+      const turn = chain.before === null ? `Hướng ${turnVal}${cur('ang')}°` : `Quay ${turnVal > 0 && !ty.ang ? '+' : ''}${turnVal}${cur('ang')}°`;
+      if (drawMode === 'line') text = `Dài ${len} mm · ${turn} · ${KIND_TEXT[h.kind]}`;
+      else if (drawMode === 'arc') text = (chain.before === null ? `Đoạn đầu thẳng · Dài ${len} mm` : nx ? `Cung nối tiếp` : 'Cung quay gần trọn vòng') + `${extra} · ${KIND_TEXT[h.kind]}`;
+      else text = (chain.bend ? 'Bấm điểm cuối của đường cong' : 'Bấm điểm uốn') + `${extra} · ${KIND_TEXT[h.kind]}`;
+    } else if (shape) {
+      const parts = shapeParts([h.x, h.y]), piece = { ...parts, width: st.width, ink: st.ink, style: 'solid' };
+      for (const run of flattenPiece(piece)) view.previewPath(run.pts.map(P), w);
+      if (shape.kind === 'circle') text = `Tròn · R ${parts.circle.r_mm} mm${radiusText(parts.circle.r_mm)}`;
+      else {
+        const g = parts.grid;
+        text = `${g.cols} × ${g.rows} ô · ${g.cols * g.cell_mm} × ${g.rows * g.cell_mm} mm · ${shape.pts.length === 1 ? 'bấm để chốt bề ngang' : 'bấm để chốt bề sâu'}`;
+      }
+    } else {
+      text = { line: 'Bấm để đặt điểm đầu', arc: 'Bấm để đặt điểm đầu (bấm ở ô đỏ để nối cong từ vạch có sẵn)', curve: 'Bấm để đặt điểm đầu',
+        circle: 'Bấm để đặt tâm', grid: 'Bấm để đặt góc lưới' }[drawMode] + ` · ${KIND_TEXT[h.kind]}`;
+    }
+    view.snapMark(mx, my, h.kind !== 'free');
+    if (coarse.matches) view.bubble(text, view.cssW / 2, 6, 'top'); else view.bubble(text, h.px + 16, h.py + 18);
+    out('measure').textContent = text;
+  }
+
+  // ---------- eraser: a segment, a whole piece, or a thing on the field; one undo step each ----------
+  // A segment is what one press drew (a straight edge, an arc, a curve, a free-hand stroke). Erasing one in the middle
+  // of a line splits it in two. Circles and grids are erased whole: a grid is one object you can resize with its
+  // handles, cutting single lines out of it would turn it into loose lines and lose that.
+  let eraseHover = null, wholePiece = false;
+  const ERASE_PX = 10;
+  $('[data-act="wholepiece"]').onclick = (ev) => { wholePiece = !wholePiece; ev.currentTarget.setAttribute('aria-pressed', String(wholePiece)); };
+  /** What a press at (x, y) would erase, with the shape to light up: {kind, pi?, si?, i?, mark}. */
+  function eraseTarget(e, x, y, px, py) {
+    const t = state.track, whole = wholePiece || !!e?.shiftKey;
+    if (t.finish && view.finishHit(t.finish, x, y)) return { kind: 'finish', mark: { finish: t.finish } };
+    const li = (t.lights || []).findIndex(L => { const [cx, cy] = view.px(L.x, L.y); return pxDist(px, py, cx, cy) <= LAMP_GRAB_PX; });
+    if (li >= 0) return { kind: 'lamp', i: li, mark: { lamp: t.lights[li] } };
+    const runs = flattenTrack(t);
+    if (runs.length) {
+      const tol = ERASE_PX / view.scale;
+      const n = new LineIndex(runs).nearest(x, y, tol + 25);
+      if (n.dist !== Infinity) {
+        const run = runs[n.run], st = run.seg[n.i];
+        if (n.dist <= tol + (st?.width ?? 20) / 2) {
+          const pi = run.piece, piece = t.pieces[pi], si = run.src[n.i];
+          if (whole || si < 0 || piece.grid || piece.circle) return { kind: 'piece', pi, mark: { runs: flattenPiece(piece) } };
+          return { kind: 'seg', pi, si, mark: { runs: flattenPiece({ ...piece, from: segStarts(piece)[si], segs: [piece.segs[si]] }) } };
+        }
+      }
+    }
+    const oi = hitItem(t, 'obstacle', x, y);
+    if (oi >= 0) return { kind: 'obstacle', i: oi, mark: { obstacle: t.obstacles[oi] } };
+    return null;
+  }
+  function eraseAt(e, x, y, px, py) {
+    const target = eraseTarget(e, x, y, px, py);
+    if (!target) return;
+    let t;
+    if (target.kind === 'seg') t = eraseSegment(state.track, target.pi, target.si);
+    else if (target.kind === 'piece') t = erasePiece(state.track, target.pi);
+    else {
+      t = clone(state.track);
+      if (target.kind === 'finish') delete t.finish;
+      else if (target.kind === 'lamp') t.lights.splice(target.i, 1);
+      else t.obstacles.splice(target.i, 1);
+    }
+    eraseHover = null; sel = null;
+    commit(t);
+    const what = { seg: 'một đoạn vạch', piece: 'cả vạch', finish: 'đích', lamp: 'đèn', obstacle: 'vật cản' }[target.kind];
+    toast(`Đã xoá ${what}.`);
+  }
+
+  // ---------- edit handles: drag a point, an arc's bow, a curve's handle, a circle, a grid ----------
+  let editHover = null;
+  const HANDLE_PX = 10;
+  /** Every handle of every piece: {type, pi, si?, vi?, x, y, shape: 'square' | 'round' | 'diamond', from?: [x, y]}. */
+  function editHandles(t) {
+    const out = [];
+    t.pieces.forEach((p, pi) => {
+      if (p.circle) {
+        const c = p.circle;
+        out.push({ type: 'cc', pi, x: c.center[0], y: c.center[1], shape: 'square' });
+        out.push({ type: 'cr', pi, x: c.center[0] + c.r_mm, y: c.center[1], shape: 'round' });
+        return;
+      }
+      if (p.grid) {
+        const g = p.grid, a = (g.angle_deg || 0) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a);
+        const at = (i, j) => [g.origin[0] + ux * i * g.cell_mm - uy * j * g.cell_mm, g.origin[1] + uy * i * g.cell_mm + ux * j * g.cell_mm];
+        out.push({ type: 'go', pi, x: g.origin[0], y: g.origin[1], shape: 'square' });
+        const f = at(g.cols, g.rows); out.push({ type: 'gf', pi, x: f[0], y: f[1], shape: 'round' });
+        const c = at(1, 0); out.push({ type: 'gc', pi, x: c[0], y: c[1], shape: 'diamond' });
+        return;
+      }
+      const starts = segStarts(p);
+      (p.segs || []).forEach((sg, si) => {
+        if (sg.arc) { const m = arcMiddle(starts[si], sg.arc, sg.bulge || 0); out.push({ type: 'mid', pi, si, x: m[0], y: m[1], shape: 'round' }); }
+        if (sg.cubic) {
+          out.push({ type: 'c1', pi, si, x: sg.cubic[0][0], y: sg.cubic[0][1], shape: 'diamond', from: starts[si] });
+          out.push({ type: 'c2', pi, si, x: sg.cubic[1][0], y: sg.cubic[1][1], shape: 'diamond', from: sg.cubic[2] });
+        }
+      });
+      for (const v of vertices(p)) out.push({ type: 'v', pi, vi: v.vi, x: v.x, y: v.y, shape: 'square' });
+    });
+    return out;
+  }
+  function handleAt(px, py) {
+    let best = null, bd = HANDLE_PX;
+    for (const h of editHandles(state.track)) {
+      const [hx, hy] = view.px(h.x, h.y), d = pxDist(px, py, hx, hy);
+      if (d <= bd) { bd = d; best = h; }
+    }
+    return best;
+  }
+  /** The track with handle h dragged to p (from the track as it was when the drag started). */
+  function applyHandle(h, base, p, e) {
+    p = [Math.max(0, Math.min(base.size.w, p[0])), Math.max(0, Math.min(base.size.h, p[1]))];
+    const piece = base.pieces[h.pi];
+    if (h.type === 'v') return moveVertex(base, h.pi, h.vi, p);
+    if (h.type === 'mid') return setBulge(base, h.pi, h.si, bulgeThrough(segStarts(piece)[h.si], piece.segs[h.si].arc, p));
+    if (h.type === 'c1' || h.type === 'c2') { const t = clone(base); t.pieces[h.pi].segs[h.si].cubic[h.type === 'c1' ? 0 : 1] = p; return t; }
+    if (h.type === 'cc') return patchShape(base, h.pi, { center: p });
+    if (h.type === 'cr') {
+      const c = piece.circle.center, step = gridOn(e) ? gridStep : 1;
+      return patchShape(base, h.pi, { r_mm: Math.max(step, Math.round(Math.hypot(p[0] - c[0], p[1] - c[1]) / step) * step) });
+    }
+    const g = piece.grid, a = (g.angle_deg || 0) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a);
+    if (h.type === 'go') return patchShape(base, h.pi, { origin: p });
+    const du = (p[0] - g.origin[0]) * ux + (p[1] - g.origin[1]) * uy, dv = -(p[0] - g.origin[0]) * uy + (p[1] - g.origin[1]) * ux;
+    if (h.type === 'gf') return patchShape(base, h.pi, { cols: Math.max(1, Math.round(du / g.cell_mm)), rows: Math.max(1, Math.round(dv / g.cell_mm)) });
+    return patchShape(base, h.pi, { cell_mm: Math.max(50, Math.min(1000, Math.round(du / 10) * 10)) }); // 'gc': cell size
+  }
+
   let drag = null;
   canvas.style.touchAction = 'none';
   const at = (e) => {
@@ -662,7 +1154,7 @@ export function mountArena(root) {
     const { x, y, px, py, gx, gy } = at(e);
     const t = clone(state.track);
     // Click straight on a thing to pick it, whatever tool is on (not while drawing: lines may cross lamps and boxes).
-    if (tool !== 'draw' && !hitDelete(px, py)) {
+    if (tool !== 'draw' && tool !== 'erase' && !hitDelete(px, py)) {
       const other = otherHit(t, x, y, px, py);
       if (other) {
         setTool(other.kind);
@@ -674,12 +1166,27 @@ export function mountArena(root) {
         return;
       }
     }
+    if (clickMode()) { lineDown(e, px, py); return; }
+    if (tool === 'erase') { eraseAt(e, x, y, px, py); return; }
+    if (tool === 'draw' && drawMode === 'edit') {
+      const h = handleAt(px, py);
+      if (h) { drag = { kind: 'handle', h, base: clone(state.track), t: clone(state.track) }; canvas.setPointerCapture(e.pointerId); state.track = drag.t; draw(); }
+      return;
+    }
     if (tool === 'draw') {
-      const last = t.route.strokes.at(-1)?.points.at(-1);
-      const st = { style: lineStyle, width: Number(val('width').value) || 20, ink: val('ink').value, points: last ? [last.slice(), [gx, gy]] : [[gx, gy]] };
-      if (lineStyle === 'dashed') Object.assign(st, { dash: 40, gap: 30 });
-      t.route.strokes.push(st);
-      drag = { kind: 'stroke', t, ptr: { px, py, gx, gy, snap: gridOn(e) }, before: t.route.strokes.length > 1 ? lastDir(t.route.strokes.at(-2)) : null };
+      // a press on the open end of a piece draws on from it; anywhere else starts a new piece
+      const st = currentStyle(), near = endNear(t, px, py);
+      let pi, start, before = null;
+      if (near) { pi = near.i; start = [near.x, near.y]; before = near.dir; }
+      else {
+        const ids = new Set(t.pieces.map(p => p.id)); let n = t.pieces.length + 1; while (ids.has('p' + n)) n++;
+        t.pieces.push({ id: 'p' + n, from: [gx, gy], width: st.width, ink: st.ink, segs: [] });
+        pi = t.pieces.length - 1; start = [gx, gy];
+      }
+      const seg = newSeg(t.pieces[pi], st);
+      t.pieces[pi].segs.push(seg);
+      ensureInk(t, st.ink);
+      drag = { kind: 'stroke', t, pi, seg, start, before, fresh: !near, ptr: { px, py, gx, gy, snap: gridOn(e) } };
     } else if (tool === 'start') {
       const s = t.start || (t.start = { x, y, theta: 0 });
       const pose = startPose();
@@ -715,6 +1222,10 @@ export function mountArena(root) {
   });
   canvas.addEventListener('pointermove', (e) => {
     const { x, y, px, py, gx, gy } = at(e);
+    if (!drag && clickMode()) { lineMove(e, x, y, px, py); return; }
+    if (!drag && tool === 'erase') { eraseHover = eraseTarget(e, x, y, px, py); canvas.style.cursor = eraseHover ? 'pointer' : 'default'; draw(); return; }
+    if (!drag && tool === 'draw' && drawMode === 'edit') { const h = handleAt(px, py); editHover = h; canvas.style.cursor = h ? 'move' : 'default'; draw(); return; }
+    if (drag?.kind === 'handle') { drag.t = applyHandle(drag.h, drag.base, [snapE(x, e), snapE(y, e)], e); state.track = drag.t; forgetLines(state.track); draw(); return; }
     if (!drag) {
       // hover: show a lamp's label only when pointed at, so overlapping lamps do not clutter the field
       if (tool === 'lamp' || tool === 'obstacle') {
@@ -728,8 +1239,8 @@ export function mountArena(root) {
     }
     const t = drag.t;
     if (drag.kind === 'stroke') {
-      const pts = t.route.strokes.at(-1).points;
-      const p = pts.at(-1);
+      const pts = drag.seg.points;
+      const p = pts.at(-1) || drag.start;
       // free hand: samples in between stay where the hand went (snapping them would make stairs on slanted lines);
       // the two ends land on the grid (the first at the press, the last at the release)
       if (Math.hypot(x - p[0], y - p[1]) >= 10) pts.push([x, y]); // one point per >= 10 mm
@@ -762,9 +1273,15 @@ export function mountArena(root) {
     const t = drag.t;
     if (drag.kind === 'stroke' && e.type === 'pointerup') {
       // the last point lands on the grid point under the release
-      const { gx, gy } = at(e), pts = t.route.strokes.at(-1).points, p = pts.at(-1);
-      if (pts.length > 1 && Math.hypot(gx - p[0], gy - p[1]) < 10) pts[pts.length - 1] = [gx, gy];
+      const { gx, gy } = at(e), pts = drag.seg.points, p = pts.at(-1) || drag.start;
+      if (pts.length && Math.hypot(gx - p[0], gy - p[1]) < 10) pts[pts.length - 1] = [gx, gy];
       else if (gx !== p[0] || gy !== p[1]) pts.push([gx, gy]);
+    }
+    if (drag.kind === 'stroke') {
+      // a press without a drag leaves nothing behind (no empty segment, no one-point piece)
+      const piece = t.pieces[drag.pi];
+      if (!drag.seg.points.length) piece.segs.pop();
+      if (drag.fresh && !piece.segs.length) t.pieces.splice(drag.pi, 1);
     }
     if (drag.kind === 'obstacle') {
       const ob = t.obstacles.at(-1);
@@ -772,6 +1289,7 @@ export function mountArena(root) {
       if (Math.abs(c[0] - a[0]) < 10 || Math.abs(c[1] - a[1]) < 10) t.obstacles.pop();
       else sel = { kind: 'obstacle', i: t.obstacles.length - 1 };
     }
+    if (drag.kind === 'handle') { const t2 = drag.t; drag = null; commit(t2); return; }
     const moved = drag.kind !== 'move-item' || drag.moved;
     drag = null;
     if (moved) commit(t); else { state.track = t; syncSel(); draw(); }
@@ -832,8 +1350,7 @@ export function mountArena(root) {
     // aria-disabled (not disabled): the buttons stay in the toolbar's arrow-key order (APG toolbar); travel() checks.
     $('[data-act="undo"]').setAttribute('aria-disabled', String(!hist.canUndo || running));
     $('[data-act="redo"]').setAttribute('aria-disabled', String(!hist.canRedo || running));
-    $('[data-act="poplast"]').disabled = !state.track.route.strokes.length;
-    $('[data-act="clear"]').disabled = !state.track.route.strokes.length;
+    $('[data-act="clear"]').disabled = !state.track.pieces.length;
     toolbar?.refresh();
   }
   function travel(dir) {
@@ -896,8 +1413,7 @@ export function mountArena(root) {
   val('sth').onchange = () => setStart({ theta: Number(val('sth').value) });
   root.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => setStart({ theta: (state.track.start?.theta || 0) - Number(b.dataset.rot) }));
 
-  $('[data-act="poplast"]').onclick = () => { const t = clone(state.track); t.route.strokes.pop(); commit(t); };
-  $('[data-act="clear"]').onclick = () => { const t = clone(state.track); t.route.strokes = []; commit(t); toast('Đã xoá hết đường.'); };
+  $('[data-act="clear"]').onclick = () => { const t = clone(state.track); t.pieces = []; commit(t); toast('Đã xoá hết đường.'); };
   // No "are you sure?" box here: these steps can be undone, so the note with an undo button is enough.
   fieldMenu.on(async (v) => {
     if (v === 'reset') {
@@ -909,10 +1425,21 @@ export function mountArena(root) {
         const t = await (await fetch(`examples/tracks/${v.slice(5)}.json`)).json();
         sel = null; commit(t); toast(`Đã mở ${t.name.replace(/^Sân thử: /, 'sân thử ')}.`);
       } catch { toast('Không mở được sân thử.'); }
+    } else if (v.startsWith('floor:')) {
+      // the whole field turns over: floor colour and the black / white lines swap, so the lines stay visible
+      const f = v.slice(6), t = clone(state.track);
+      if (t.floor.color === FLOORS[f].color) return;
+      t.floor = { ...t.floor, ...FLOORS[f] };
+      const swap = k => (k === 'black' ? 'white' : k === 'white' ? 'black' : k);
+      for (const p of t.pieces) { if (p.ink) p.ink = swap(p.ink); for (const sg of p.segs || []) if (sg.ink) sg.ink = swap(sg.ink); }
+      ensureInk(t, 'black'); ensureInk(t, 'white');
+      val('ink').value = f === 'black' ? 'white' : 'black';
+      commit(t); syncGridMenu();
+      toast(f === 'black' ? 'Nền đen, vạch trắng: mắt dò thấy vạch sáng hơn nền, code dò line phải đổi theo.' : 'Nền trắng, vạch đen.');
     } else if (v.startsWith('grid:')) {
       gridStep = Number(v.slice(5));
       try { localStorage.setItem(GRID_KEY, String(gridStep)); } catch { /* storage may be blocked */ }
-      syncGridMenu();
+      syncGridMenu(); syncSnaps();
       toast(gridStep ? `Vẽ và đặt đồ vật sẽ bắt vào lưới ${gridStep} mm (giữ Shift để đặt tự do).` : 'Đã tắt bắt điểm vào lưới.');
     } else if (v === 'export') exportDoc('track');
     else if (v === 'import') $('[data-io="import"]').click();
@@ -938,7 +1465,8 @@ export function mountArena(root) {
   }
   $('[data-run="toggle"]').onclick = () => {
     if (running) { sim.pause(); running = false; syncRun(); return; }
-    if (!state.track.route.strokes.length) { out('reason').textContent = 'Sân chưa có đường. Bấm Vẽ đường rồi kéo trên sân.'; return; }
+    if (chain) finishChain();
+    if (!state.track.pieces.length) { out('reason').textContent = 'Sân chưa có đường. Bấm Vẽ đường rồi kéo trên sân.'; return; }
     if (!loaded || done) loadSession();
     sim.start(speed()); running = true; syncRun();
   };
@@ -971,13 +1499,14 @@ export function mountArena(root) {
   // Any document change invalidates the loaded session.
   onChange((kind) => {
     loaded = false; running = false; done = false; sim.pause(); frame = null;
-    if (kind === 'track') { trackChanged(); if (state.track.size.w !== view.w || state.track.size.h !== view.h) { view.fitAll(); refit(); } }
+    if (kind === 'track') { trackChanged(); syncGridMenu(); if (state.track.size.w !== view.w || state.track.size.h !== view.h) { view.fitAll(); refit(); } }
     syncInputs(); syncSel(); syncRun(); if (tool === 'draw') showHint(); draw();
   });
   toolbar = rovingToolbar($('.main-tools'));
   syncInputs();
   setTool('draw');
   syncGridMenu();
+  setMode('hand'); syncSnaps();
   syncUndo();
   syncRun();
   refit();

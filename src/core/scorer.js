@@ -7,35 +7,28 @@
 // Scoring ([CB] §6): completed or not, and the time (simulated). Completed = any part of the robot body touches the
 // finish line, after the body has once been clear of it (so a robot set down on the line, or on a closed loop that
 // starts at the finish, does not finish at once). A track without a finish line runs as a trial: it never completes;
-// the screen warns about it. Off-line rule: farther than offLineDist from the nearest part of the line for longer than
-// offLineTime fails the run (RobotChallenge style).
-// The % of the route covered is still worked out here (cheap, kept for later) but the screen does not show it: the
-// result is only completed / not completed. Progress = largest arc length reached, projecting the robot onto the route
-// inside a window around the current progress (stops "jumping" to a parallel branch), up to the finish line.
+// the screen warns about it. Off-line rule: farther than offLineDist from the nearest line of the floor (any piece,
+// gaps included) for longer than offLineTime fails the run (RobotChallenge style). There is no route order, so no
+// "% of the route" (track-v3).
 
-import { projectOnRoute, finishRect, rectsTouch } from './track.js';
+import { finishRect, rectsTouch } from './track.js';
 import { sincos } from './dmath.js';
 
 export const DEFAULT_SCORING = {
   timeLimit: 180,    // s (RobotChallenge: 3 minutes, [CB] §6)
   offLineDist: null, // mm; null = half body width + half line width ([CB] §6)
   offLineTime: 2,    // s, assumed
-  window: 300,       // mm, projection window ([CB] §6: e.g. +-30 cm)
 };
+const OFFSET_CAP = 300; // mm: a robot farther than this from every line counts this much in the mean offset
 
 export class Scorer {
-  /** @param body {back, front, width} mm of the robot body around the axle centre (needed for a finish line) */
-  constructor(route, track, cfg, body = null) {
-    this.route = route; this.track = track; this.cfg = cfg; this.body = body;
+  /**
+   * @param lines LineIndex of the floor lines  @param body {back, front, width} mm of the robot body around the axle
+   */
+  constructor(lines, track, cfg, body = null) {
+    this.lines = lines; this.track = track; this.cfg = cfg; this.body = body;
     this.finishBox = track.finish && body ? finishRect(track.finish) : null;
     this.armed = false; // the body has been clear of the finish line at least once
-    // route length up to the finish line (where the line crosses the route); the whole route if it lies off the route
-    this.goal = route.length;
-    if (this.finishBox) {
-      const p = projectOnRoute(route, track.finish.x, track.finish.y, 0, Infinity);
-      if (p.dist <= this.finishBox.hv) this.goal = p.s;
-    }
-    this.s = 0; this.sMax = 0;
     this.offSince = null;
     this.finished = false; this.completed = false; this.time = null; this.reason = null;
     this.sumOffset = 0; this.samples = 0; this.lineLost = 0; this.wasOff = false; this.bumps = 0;
@@ -49,8 +42,9 @@ export class Scorer {
     const { w, h } = this.track.size;
     if (pose.bump) this.bumps++;
     if (pose.x < 0 || pose.y < 0 || pose.x > w || pose.y > h) return this.finish(t, false, 'out-of-field');
-    const p = projectOnRoute(this.route, pose.x, pose.y, this.s, this.cfg.window);
-    const near = projectOnRoute(this.route, pose.x, pose.y, 0, Infinity).dist; // nearest part of the line, anywhere
+    const cap = Math.max(OFFSET_CAP, Math.min(this.cfg.offLineDist, 2000)); // farther than 2 m: off anyway
+    const d = this.lines.nearest(pose.x, pose.y, cap).dist;
+    const near = d === Infinity ? cap : d;
     this.sumOffset += near; this.samples++;
     if (near > this.cfg.offLineDist) {
       if (!this.wasOff) { this.lineLost++; this.wasOff = true; }
@@ -58,7 +52,6 @@ export class Scorer {
       if (t - this.offSince > this.cfg.offLineTime) return this.finish(t, false, 'off-line');
     } else {
       this.wasOff = false; this.offSince = null;
-      if (p.dist <= this.cfg.offLineDist) { this.s = p.s; if (p.s > this.sMax) this.sMax = p.s; }
     }
     if (this.finishBox) {
       if (this.touchesFinish(pose)) { if (this.armed) return this.finish(t, true, 'finished'); } else this.armed = true;
@@ -77,6 +70,4 @@ export class Scorer {
     this.finished = true; this.completed = completed; this.reason = reason;
     this.time = completed ? t : null;
   }
-
-  get completionPct() { if (this.completed) return 100; return this.goal ? Math.min(100, (100 * this.sMax) / this.goal) : 0; }
 }

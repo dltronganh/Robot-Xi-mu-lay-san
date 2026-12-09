@@ -1,5 +1,5 @@
 {
- "format": "track-v2",
+ "format": "track-v3",
  "name": "Sân thử: góc vuông trái và phải",
  "units": "mm",
  "size": {
@@ -22,115 +22,6 @@
    "note": "bút dạ đen Stabilo: mắt người thấy đen, hồng ngoại thấy 76 % ([CB] §1.2)"
   }
  },
- "route": {
-  "strokes": [
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      300,
-      250
-     ],
-     [
-      900,
-      250
-     ]
-    ]
-   },
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      900,
-      250
-     ],
-     [
-      900,
-      700
-     ]
-    ]
-   },
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      900,
-      700
-     ],
-     [
-      550,
-      700
-     ]
-    ]
-   },
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      550,
-      700
-     ],
-     [
-      550,
-      1050
-     ]
-    ]
-   },
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      550,
-      1050
-     ],
-     [
-      100,
-      1050
-     ]
-    ]
-   },
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      100,
-      1050
-     ],
-     [
-      100,
-      550
-     ]
-    ]
-   },
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      100,
-      550
-     ],
-     [
-      350,
-      550
-     ]
-    ]
-   }
-  ]
- },
  "start": {
   "x": 180,
   "y": 250,
@@ -147,5 +38,109 @@
   "theta": 0,
   "length": 240,
   "depth": 40
- }
+ },
+ "pieces": [
+  {
+   "id": "p1",
+   "from": [
+    300,
+    250
+   ],
+   "width": 20,
+   "ink": "black",
+   "segs": [
+    {
+     "style": "solid",
+     "points": [
+      [
+       300,
+       250
+      ],
+      [
+       900,
+       250
+      ]
+     ]
+    },
+    {
+     "style": "solid",
+     "points": [
+      [
+       900,
+       250
+      ],
+      [
+       900,
+       700
+      ]
+     ]
+    },
+    {
+     "style": "solid",
+     "points": [
+      [
+       900,
+       700
+      ],
+      [
+       550,
+       700
+      ]
+     ]
+    },
+    {
+     "style": "solid",
+     "points": [
+      [
+       550,
+       700
+      ],
+      [
+       550,
+       1050
+      ]
+     ]
+    },
+    {
+     "style": "solid",
+     "points": [
+      [
+       550,
+       1050
+      ],
+      [
+       100,
+       1050
+      ]
+     ]
+    },
+    {
+     "style": "solid",
+     "points": [
+      [
+       100,
+       1050
+      ],
+      [
+       100,
+       550
+      ]
+     ]
+    },
+    {
+     "style": "solid",
+     "points": [
+      [
+       100,
+       550
+      ],
+      [
+       350,
+       550
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

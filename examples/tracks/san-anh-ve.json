@@ -1,5 +1,5 @@
 {
- "format": "track-v2",
+ "format": "track-v3",
  "name": "Sân thử: góc gấp, xe đặt lệch 30°",
  "units": "mm",
  "size": {
@@ -22,115 +22,6 @@
    "note": "bút dạ đen Stabilo: mắt người thấy đen, hồng ngoại thấy 76 % ([CB] §1.2)"
   }
  },
- "route": {
-  "strokes": [
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      594,
-      170
-     ],
-     [
-      1450,
-      148
-     ]
-    ]
-   },
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      1450,
-      148
-     ],
-     [
-      1476,
-      804
-     ]
-    ]
-   },
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      1476,
-      804
-     ],
-     [
-      594,
-      1206
-     ]
-    ]
-   },
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      594,
-      1206
-     ],
-     [
-      440,
-      846
-     ]
-    ]
-   },
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      440,
-      846
-     ],
-     [
-      796,
-      648
-     ]
-    ]
-   },
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      796,
-      648
-     ],
-     [
-      1024,
-      434
-     ]
-    ]
-   },
-   {
-    "style": "solid",
-    "width": 20,
-    "ink": "black",
-    "points": [
-     [
-      1024,
-      434
-     ],
-     [
-      968,
-      330
-     ]
-    ]
-   }
-  ]
- },
  "start": {
   "x": 652,
   "y": 166,
@@ -147,5 +38,109 @@
   "theta": -118,
   "length": 240,
   "depth": 40
- }
+ },
+ "pieces": [
+  {
+   "id": "p1",
+   "from": [
+    594,
+    170
+   ],
+   "width": 20,
+   "ink": "black",
+   "segs": [
+    {
+     "style": "solid",
+     "points": [
+      [
+       594,
+       170
+      ],
+      [
+       1450,
+       148
+      ]
+     ]
+    },
+    {
+     "style": "solid",
+     "points": [
+      [
+       1450,
+       148
+      ],
+      [
+       1476,
+       804
+      ]
+     ]
+    },
+    {
+     "style": "solid",
+     "points": [
+      [
+       1476,
+       804
+      ],
+      [
+       594,
+       1206
+      ]
+     ]
+    },
+    {
+     "style": "solid",
+     "points": [
+      [
+       594,
+       1206
+      ],
+      [
+       440,
+       846
+      ]
+     ]
+    },
+    {
+     "style": "solid",
+     "points": [
+      [
+       440,
+       846
+      ],
+      [
+       796,
+       648
+      ]
+     ]
+    },
+    {
+     "style": "solid",
+     "points": [
+      [
+       796,
+       648
+      ],
+      [
+       1024,
+       434
+      ]
+     ]
+    },
+    {
+     "style": "solid",
+     "points": [
+      [
+       1024,
+       434
+      ],
+      [
+       968,
+       330
+      ]
+     ]
+    }
+   ]
+  }
+ ]
 }

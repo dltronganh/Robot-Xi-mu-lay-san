@@ -249,3 +249,28 @@ canvas.field.panning { cursor: grabbing !important; }
 .warn-note[hidden] { display: none; }
 .warn-note svg { flex: none; margin-top: 2px; color: var(--warn); }
 ul.menu li.menu-sep { margin-top: 5px; border-top: 1px solid var(--line-soft); border-radius: 0 0 4px 4px; padding-top: 9px; }
+
+/* drawing: way of drawing (one choice) and snap switches (each on or off) */
+.seg.modes button[aria-pressed="true"], button.snap[aria-pressed="true"] { background: var(--sel); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+button.snap[aria-pressed="false"] { color: var(--muted); }
+.snaps .lbl { display: inline-flex; align-items: center; gap: 4px; }
+.snaps { flex-wrap: wrap; }
+.chain-acts[hidden] { display: none; }
+.seg.modes button { white-space: nowrap; }
+@media (max-width: 600px) {
+  /* phone: the six ways of drawing in a 3 x 2 block, never wider than the screen */
+  .opts .tgroup:has(> .seg.modes) { flex: 1 1 100%; flex-wrap: wrap; }
+  .seg.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; flex: 1 1 100%; }
+  .seg.modes button { border-radius: 6px; margin-left: 0; justify-content: center; padding: 4px 6px; }
+}
+/* option rows share one grid cell (the tallest sets the height): their content sits at the top */
+.opts-wrap > .opts { align-content: flex-start; }
+@media (max-width: 600px) {
+  /* phone: the six field tools in a 3 x 2 block */
+  .seg.tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .seg.tools button { border-radius: 6px; margin-left: 0; justify-content: center; }
+}
+@media (max-width: 600px) {
+  /* phone: the drawing options are many rows tall; other tools must not keep that much empty space above the field */
+  .opts-wrap > .opts[hidden] { display: none !important; }
+}
