@@ -172,6 +172,9 @@ export class SimSession {
     this.k++;
     // 5 scoring
     this.scorer.update(this.time, this.pose);
+    // standing still (wheels and turning near zero) since when: helps a student see "timed out" means "stuck"
+    const still = Math.abs(this.pose.v) < 1 && Math.abs(this.pose.w) < 0.02; // mm/s, rad/s
+    if (!still) this.stillSince = null; else if (this.stillSince == null) this.stillSince = this.time;
     // 6 trace
     if (this.k % TRACE_EVERY === 0) {
       const row = [this.time, this.pose.x, this.pose.y, this.pose.theta, dutyL, dutyR, ...this.eyes.map(e => e.signal)];
@@ -212,6 +215,8 @@ export class SimSession {
         simTime_s: Math.round(this.time * 1000) / 1000,
         meanOffset_mm: s.samples ? Math.round((s.sumOffset / s.samples) * 10) / 10 : 0,
         lineLost: s.lineLost, bumps: s.bumps,
+        // simulated time since which the robot has not moved, when it stood still at the end (else null)
+        stillSince_s: this.stillSince == null || this.time - this.stillSince < 1 ? null : Math.round(this.stillSince * 10) / 10,
       },
       level: this.fidelity.level, models: this.fidelity.models,
       battery: { start_pct: this.fidelity.batteryStartPct, end_pct: Math.round(this.battery.chargePct * 1000) / 1000,

@@ -14,8 +14,8 @@ Có hai kiểu lưu:
 
    ![Menu Sân, mục Lưu sân vào máy](anh/luu-san-menu.png)
 
-3. Trình duyệt tải về tệp tên **`track.json`**, thường nằm trong thư mục **Tải xuống** (Downloads). Không có hộp thoại hỏi tên.
-   Nếu trong thư mục đã có `track.json`, trình duyệt tự đặt tên khác, ví dụ `track (1).json`.
+3. Trình duyệt tải về một tệp đặt tên theo tên sân và ngày, ví dụ **`san-mau-chu-u-net-dut-khe-cua-phai_2026-12-09.json`**, thường
+   nằm trong thư mục **Tải xuống** (Downloads). Không có hộp thoại hỏi tên; dưới sân hiện dòng nhắc tên tệp vừa lưu.
 4. Nên **đổi tên** tệp cho dễ nhận, ví dụ `san-lop-10A-bai-1.json`. Giữ nguyên đuôi **`.json`**.
 
 Tệp sân chứa: mọi vạch, kiểu vạch, màu nền, xe xuất phát, đích, vật cản, đèn, ánh sáng phòng, mặt sàn.

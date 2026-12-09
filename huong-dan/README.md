@@ -18,7 +18,7 @@ Mới dùng lần đầu: đọc **[Bắt đầu nhanh](bat-dau-nhanh.md)** (5 p
 | Code | [code.md](code.md) | Code mẫu, kiểm tra lỗi, chân nối, Serial |
 | Xưởng · Cơ khí | [xuong-co-khi.md](xuong-co-khi.md) | Kích thước xe, bánh, motor, pin, mắt dò, siêu âm |
 | Xưởng · Điện | [xuong-dien.md](xuong-dien.md) | Nối dây, bảng dây để lắp robot thật |
-| Bản đồ · Công cụ | [ban-do-cong-cu.md](ban-do-cong-cu.md) | Vẽ vạch (Tay, Thẳng, Nối cong, Cong, Tròn, Lưới), Sửa, Tẩy, xe, đích, vật cản, đèn |
+| Bản đồ · Công cụ | [ban-do-cong-cu.md](ban-do-cong-cu.md) | Thanh công cụ ba hàng; vẽ vạch (Tay, Thẳng, Nối cong, Cong, Tròn, Lưới), Sửa, Tẩy, bắt điểm; đặt xe, đích, vật cản, đèn |
 | Bản đồ · Dùng bản đồ cũ | [ban-do-dung-ban-do-cu.md](ban-do-dung-ban-do-cu.md) | Sân tự lưu, sân mẫu, sân thử, sân của bản cũ |
 | Bản đồ · Lưu | [ban-do-luu.md](ban-do-luu.md) | Lưu sân thành tệp để giữ hoặc gửi cho người khác |
 | Bản đồ · Tải lên | [ban-do-tai-len.md](ban-do-tai-len.md) | Mở một tệp sân có sẵn (ví dụ của giáo viên gửi) |

@@ -6,24 +6,40 @@ Sân là bản đồ nhìn từ trên xuống, đơn vị milimét (mm). Sân m�
 
 ![Hàng công cụ và hàng tuỳ chọn của Vẽ đường](anh/san-thanh-cong-cu.png)
 
-Hàng trên cùng có sáu công cụ, mỗi lúc dùng một cái:
+Thanh công cụ có ba hàng:
 
-| Công cụ | Dùng để |
-|---|---|
-| **Vẽ đường** | vẽ vạch cho robot chạy theo |
-| **Xe xuất phát** | đặt chỗ và hướng xe lúc bắt đầu |
-| **Đích** | đặt vạch đích (xe chạm là hoàn thành) |
-| **Vật cản** | thêm hộp chắn đường (cho siêu âm) |
-| **Đèn** | thêm đèn chiếu xuống sân |
-| **Tẩy** | xoá một đoạn vạch, đích, đèn, vật cản |
+1. **Công cụ** (mỗi lúc dùng một cái). Ba công cụ làm việc với vạch đứng liền nhau, rồi nhóm **Đặt**:
 
-Bên phải có **Hoàn tác**, **Làm lại** và menu **Sân**. Dòng chữ ngay trên sân luôn nhắc bước tiếp theo phải làm gì.
+   | Công cụ | Dùng để |
+   |---|---|
+   | **Vẽ đường** | vẽ vạch cho robot chạy theo |
+   | **Sửa** | kéo tay nắm để sửa vạch đã vẽ; bấm một đoạn để đổi kiểu, màu, bề rộng của nó |
+   | **Tẩy** | xoá một đoạn vạch (hoặc cả vạch), đích, đèn, vật cản |
+   | **Đặt: Xe** | đặt chỗ và hướng xe lúc bắt đầu |
+   | **Đặt: Đích** | đặt vạch đích (xe chạm là hoàn thành) |
+   | **Đặt: Vật cản** | thêm hộp chắn đường (cho siêu âm), đổi cỡ, xoay |
+   | **Đặt: Đèn** | thêm đèn chiếu xuống sân |
+
+   Bên phải có **Hoàn tác**, **Làm lại** và menu **Sân**.
+2. **Tuỳ chọn** của công cụ đang chọn (đổi theo công cụ).
+3. **Bắt điểm**, dùng chung cho mọi công cụ (Tẩy không cần nên hàng này mờ đi).
+
+Dòng chữ ngay trên sân luôn nhắc bước tiếp theo phải làm gì; nút **?** ở cuối dòng mở thêm một dòng (phím tắt, mẹo). Trên điện
+thoại, hàng 2 và 3 gập lại sau nút **Tuỳ chọn** để sân hiện ngay trong màn đầu; các công cụ nằm trên một dải kéo ngang; nút **Chạy**
+nằm trên thanh ở đáy màn hình.
+
+**Điện thoại: sân khoá để cuộn.** Sân mới mở đang khoá: kéo một ngón trên sân là cuộn trang, không vẽ nhầm. Bấm **Mở khoá để vẽ**
+(dưới sân) để vẽ, sửa: khi đó một ngón vẽ, hai ngón dời và phóng sân. Bấm **Khoá lại để cuộn** khi xong. Chuột và bút trên máy tính
+không bị khoá.
+
+**Lúc xe đang chạy** thì không sửa được sân: hàng tuỳ chọn mờ đi; bấm một công cụ thì xe tạm dừng trước. Sửa sân sau khi chạy thì ô
+Kết quả mờ đi kèm dòng "Sân đã đổi, bấm Chạy để chấm lại".
 
 ---
 
 ## 1. Vẽ đường
 
-Bấm **Vẽ đường**. Hàng tuỳ chọn hiện ra với **Cách vẽ**: Tay, Thẳng, Nối cong, Cong, Tròn, Lưới, Sửa.
+Bấm **Vẽ đường**. Hàng tuỳ chọn hiện ra với **Cách vẽ** (Tay, Thẳng, Nối cong, Cong, Tròn, Lưới) và kiểu vạch (Kiểu, Màu, Bề rộng).
 
 Mỗi vạch là một mảnh riêng. **Ô đỏ** là đầu cuối của một vạch: bắt đầu vẽ ở ô đỏ thì vẽ tiếp vạch đó; bắt đầu ở chỗ khác thì thành
 vạch mới.
@@ -39,11 +55,14 @@ vạch mới.
 ### Thẳng (đoạn thẳng, gõ số được)
 
 1. Bấm **Thẳng**.
-2. Bấm điểm đầu, rồi bấm từng điểm tiếp theo. Mỗi lần bấm là một đoạn thẳng. Dải tím là đoạn sắp đặt.
+2. Bấm điểm đầu, rồi bấm từng điểm tiếp theo. Mỗi lần bấm là một đoạn thẳng. Dải tím là đoạn sắp đặt, vẽ theo kiểu vạch đang chọn
+   (đứt thì dải đứt; **Bỏ trống** thì là đường gạch xanh mảnh).
 3. Muốn chính xác thì **gõ số**: gõ độ dài (mm), bấm **Tab**, gõ góc quay (độ; dương là quay trái, âm là quay phải so với đoạn trước),
    rồi **Enter**. Bong bóng ghi "Dài 300 mm · Quay -90° · số gõ vào".
 4. Lỡ bấm sai: **chuột phải**, **Backspace** hoặc nút **Lùi điểm**.
 5. Xong vạch: **Enter**, **Esc**, bấm đúp, bấm lại điểm cuối, hoặc nút **Xong nét**. Bấm vào điểm đầu để khép thành vòng kín.
+6. **Chỉ dùng bàn phím:** bấm Tab tới sân, bấm **Enter**: vạch bắt đầu ở ô đỏ cuối cùng (hoặc ở xe nếu sân chưa có vạch); gõ độ dài,
+   Tab, gõ góc, Enter cho từng đoạn; Esc để xong. Đổi sang công cụ khác giữa chừng thì vạch đang vẽ được giữ, có dòng nhắc.
 
 ![Thẳng: đang gõ 300 mm, quay -90°](anh/ve-thang-go-so.png)
 
@@ -84,14 +103,16 @@ Vạch kẻ ô như sân thi RoboCup Junior. Ô **Cỡ ô** (mặc định 300 m
 
 ![Lưới: đã chốt bề ngang, đang chọn bề sâu](anh/ve-luoi.png)
 
-### Sửa (kéo tay nắm)
+### Sửa (công cụ riêng trên hàng 1)
 
 1. Bấm **Sửa**. Mọi vạch hiện **tay nắm** màu tím.
 2. Kéo tay nắm:
    - **ô vuông**: dời một điểm (các đoạn hai bên đi theo);
    - **chấm tròn** trên cung hay vòng tròn: đổi độ cong, đổi bán kính;
    - **hình thoi**: chỉnh đường cong, hoặc đổi cỡ ô của lưới.
-3. Mỗi lần kéo là một bước hoàn tác.
+3. **Bấm lên một đoạn** (không phải tay nắm) để chọn nó: đoạn có viền xanh, hàng tuỳ chọn hiện **Kiểu**, **Màu**, **Rộng** của đoạn
+   đó và nút **Xoá đoạn này**. Ví dụ muốn bỏ một khe: chọn đoạn khe, đổi **Kiểu** sang **Liền**.
+4. Mỗi lần kéo hay đổi là một bước hoàn tác.
 
 ![Sửa: tay nắm trên đoạn thẳng, cung, đường cong, lưới, vòng tròn](anh/ve-sua.png)
 
@@ -103,18 +124,21 @@ Chưa làm được: dời cả một vạch một lần (mới dời từng đi
 - **Màu vạch**: **Mực đen** (mắt robot thấy rõ), **Bút dạ** (mắt người thấy đen, nhưng mắt hồng ngoại của robot gần như không thấy),
   **Mực trắng** (cho nền đen).
 - **Bề rộng**: 10 đến 40 mm, mặc định 20 mm.
-- **Xoá hết đường**: xoá mọi vạch (hoàn tác được).
+
+Màu vạch tự theo màu nền mỗi khi sân đổi (nền trắng: mực đen; nền đen: mực trắng). Chọn màu gần màu nền thì có dòng nhắc "mắt dò khó
+thấy". Muốn xoá sạch sân: menu **Sân** → **Sân trống**.
 
 Chọn trước khi vẽ: lựa chọn áp cho vạch mới.
 
 ### Bắt điểm
 
-Hàng **Bắt điểm** có bốn nút bật / tắt (bật là tô xanh). Bắt điểm giúp vạch nối khít, thẳng hàng, số đo tròn.
+Hàng **Bắt điểm** (hàng 3) có bốn nút bật / tắt (bật là tô xanh), dùng cho mọi công cụ. Bắt điểm giúp vạch nối khít, thẳng hàng, số
+đo tròn.
 
 - **Đầu mút**: dính vào đầu và cuối các vạch đã vẽ.
 - **Góc 15°**: góc quay tròn 15°.
 - **Độ dài 10 mm**: độ dài tròn 10 mm (mặc định tắt).
-- **Lưới**: dính vào lưới ẩn (không vẽ ra). Cỡ ô 10 / 20 / 50 / 100 mm chọn trong menu **Sân**.
+- **Lưới**: dính vào lưới ẩn (không vẽ ra). Cỡ ô 10 / 20 / 50 / 100 mm chọn ở ô ngay bên cạnh.
 
 Giữ **Shift** khi bấm hoặc kéo để đặt tự do.
 
@@ -127,7 +151,7 @@ tối thiểu của luật thi RobotChallenge). Trang không cấm, chỉ nhắc
 
 ## 2. Xe xuất phát
 
-1. Bấm **Xe xuất phát**.
+1. Bấm **Xe** (trong nhóm **Đặt**).
 2. Kéo thân xe để dời. Kéo **chấm tròn ở mũi xe** để xoay (mỗi nấc 15°; giữ Shift để xoay tự do).
 3. Hoặc gõ số vào **Vị trí x**, **y** (mm) và **Hướng** (°), hay bấm **Xoay trái 15°** / **Xoay phải 15°**.
 
@@ -152,7 +176,10 @@ nhắc màu vàng.
 
 1. Bấm **Vật cản**.
 2. Nhấn giữ ở chỗ trống và kéo để vẽ một hộp.
-3. Bấm vào hộp để chọn, kéo để dời. Xoá: dấu **×** cạnh hộp, phím **Delete**, hoặc nút **Xoá vật cản này**.
+3. Bấm vào hộp để chọn, kéo để dời.
+4. **Đổi cỡ, xoay**: rê chuột gần hộp, tay nắm hiện ra. Kéo **ô vuông** ở góc hoặc **hình thoi** giữa cạnh để đổi cỡ (cạnh đối diện
+   đứng yên, cỡ bắt theo lưới). Kéo **chấm tròn** phía trên hộp để xoay (mỗi nấc 15°, giữ Shift để xoay tự do).
+5. Xoá: dấu **×** cạnh hộp, phím **Delete**, nút **Xoá vật cản này**, hoặc Tẩy.
 
 Robot có cảm biến siêu âm sẽ "thấy" vật cản.
 
@@ -174,7 +201,8 @@ như không. Con số này là giả định, chưa đo trên linh kiện thật
 1. Bấm **Tẩy**.
 2. Rê chuột lên vạch: phần sắp xoá **sáng đỏ**.
 3. Bấm để xoá **một đoạn** (một cạnh thẳng, một cung, một đường cong, một nét tay). Xoá đoạn ở giữa thì vạch tách đôi.
-4. **Shift + bấm** (hoặc bật nút **Xoá cả vạch**, tiện trên điện thoại) để xoá cả vạch. Lưới và vòng tròn luôn xoá cả cái.
+4. Hàng tuỳ chọn có hai nút **Xoá một đoạn** / **Xoá cả vạch**. Chọn **Xoá cả vạch** (hoặc giữ **Shift** khi bấm) để xoá cả vạch.
+   Lưới và vòng tròn luôn xoá cả cái.
 
 Tẩy cũng xoá đích, đèn, vật cản. Mỗi lần xoá là một bước hoàn tác.
 
@@ -184,8 +212,11 @@ Tẩy cũng xoá đích, đèn, vật cản. Mỗi lần xoá là một bước 
 
 ## Hoàn tác, phóng to, nền đen
 
-- **Hoàn tác** (Ctrl+Z) và **Làm lại** (Ctrl+Y): mọi thay đổi trên sân đều quay lại được. Sau bước lớn (xoá hết đường, mở sân khác)
-  có dòng nhắc dưới sân kèm nút **Hoàn tác**.
+- **Hoàn tác** (Ctrl+Z) và **Làm lại** (Ctrl+Y): mọi thay đổi trên sân đều quay lại được. Sau bước lớn (sân trống, mở sân khác) có
+  dòng nhắc dưới sân kèm nút **Hoàn tác**.
+- **Sân trống** (menu **Sân**): xoá mọi vạch, đích, vật cản, đèn; giữ xe và cỡ sân. Hoàn tác được.
+- **Cỡ sân…** (menu **Sân**): đặt bề rộng và bề dài sân (600 đến 5000 mm), ví dụ 2400 × 1200 cho đúng tấm bạt ở trường. Hoàn tác được.
+- Khi kéo tay nắm (Sửa, vật cản) có **bong bóng số đo**: toạ độ điểm và độ dài đoạn, bán kính cung, cỡ và góc vật cản.
 - **Phóng to / thu nhỏ**: nút kính lúp ở góc trên bên phải sân, hoặc Ctrl + lăn chuột. **Vừa màn hình** để thấy cả sân. Khi đang phóng
   to: giữ **Space** rồi kéo, hoặc kéo bằng chuột giữa, để dời sân. Trên điện thoại: hai ngón để dời và phóng.
 

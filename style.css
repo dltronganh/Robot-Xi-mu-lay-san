@@ -274,3 +274,74 @@ button.snap[aria-pressed="false"] { color: var(--muted); }
   /* phone: the drawing options are many rows tall; other tools must not keep that much empty space above the field */
   .opts-wrap > .opts[hidden] { display: none !important; }
 }
+.ink-warn { color: var(--warn); font-weight: 600; font-size: 13px; }
+.ink-warn[hidden] { display: none; }
+
+/* ---- field toolbar in three rows: tools / options of the tool / snapping (G-16) ---- */
+.main-tools .place { gap: 6px; }
+.main-tools .place .lbl { font-size: 13px; color: var(--muted); }
+.opts-toggle { display: none; }
+.opt-sep { width: 1px; align-self: stretch; background: var(--line-soft); margin: 2px 4px; }
+.snaprow { background: var(--panel-2); border-radius: var(--radius-s); padding: 4px 8px; margin: 0 0 8px; }
+.snaprow[hidden] { display: none; }
+.snaprow .grid-step select { min-height: 30px; font-size: 13px; }
+.es-props[hidden], [data-o="esinfo"][hidden] { display: none; }
+.erase-modes button[aria-pressed="true"] { background: var(--sel); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+@media (max-width: 1440px) {
+  /* narrower screens: the tool row stays one line: short car label, undo / redo as icons (names kept for readers) */
+  .main-tools .tools-place [data-tool="start"] .long, .main-tools .tb-actions > button .long { display: none; }
+  .main-tools .tools-place [data-tool="start"] .short { display: inline; }
+}
+@media (max-width: 600px) {
+  /* phone (QA: the field must show on the first screen): one scrolling strip of tools, then a line with
+     "Tuỳ chọn" (folds the options and snapping rows) and undo / redo / Sân */
+  header h1 { font-size: 16px; } header h1 span { display: none; }
+  .main-tools { flex-wrap: wrap; gap: 6px; }
+  .main-tools .tools-line, .main-tools .place { flex: none; }
+  .main-tools .tool-strip { display: contents; }
+  .main-tools > .seg.tools, .main-tools > .place { display: contents; }
+  .main-tools .place .lbl { display: none; }
+  .main-tools { display: grid; grid-template-columns: 1fr; }
+  .tool-scroll { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+  .seg.tools { display: flex; }
+  .seg.tools button { flex: none; min-height: 44px; border-radius: 6px; margin-left: 0; }
+  .tb-actions { display: flex; justify-content: flex-end; }
+  .opts-toggle { display: inline-flex; margin-right: auto; min-height: 44px; }
+  .opts-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .stage:not(.opts-open) .opts-wrap, .stage:not(.opts-open) .snaprow { display: none; }
+  .main-tools .menu-btn .menu-name { display: inline; }
+}
+.tool-scroll { display: contents; }
+@media (max-width: 600px) { .tool-scroll { display: flex; } }
+.snaprow.off { visibility: hidden; }
+@media (max-width: 600px) { .snaprow.off { display: none; } }
+/* running: the field cannot be edited */
+.stage.running .opts-wrap, .stage.running .snaprow { opacity: .45; pointer-events: none; }
+/* a result from before the field changed */
+section.result.stale .kpis { opacity: .4; }
+section.result.stale .note { color: var(--warn); font-weight: 600; }
+.toast button { white-space: nowrap; }
+
+/* touch screens: the field's lock button (one finger scrolls the page until the field is unlocked) */
+.touch-only { display: none; }
+@media (pointer: coarse) {
+  .zoom-ctl .touch-only { display: inline-flex; gap: 4px; margin-right: auto; }
+  .zoom-ctl .touch-only[aria-pressed="false"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+}
+@media (max-width: 600px) {
+  .zoom-ctl { justify-content: flex-end; flex-wrap: wrap; }
+  /* the run buttons stay at hand: a bar fixed at the bottom of the screen */
+  .run-buttons { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    background: var(--panel); border-top: 1px solid var(--line-soft); box-shadow: 0 -2px 8px rgba(0, 0, 0, .12); }
+  .run-buttons button { min-height: 44px; }
+  main:has(> #tab-arena:not([hidden])) { padding-bottom: 84px; }
+  #tab-arena:not([hidden]) ~ * .run-buttons { display: none; }
+}
+@media (max-width: 600px) { .zoom-ctl .zoom-pct { display: none; } .zoom-ctl { flex-wrap: nowrap; } }
+/* hint line with a "?" that opens its second line */
+.hint-row { display: flex; align-items: stretch; gap: 4px; }
+.hint-row .field-hint { flex: 1 1 auto; }
+.hint-more { align-self: center; min-width: 30px; padding: 2px 6px; }
+.hint-more[hidden] { display: none; }
+.hint2 { margin: 0; padding: 4px 8px; background: var(--panel-2); color: var(--ink); font-size: 13px; }
+.hint2[hidden] { display: none; }

@@ -51,11 +51,11 @@ export function onChange(fn) { listeners.add(fn); return () => listeners.delete(
 export const clone = o => JSON.parse(JSON.stringify(o));
 
 /** Lets the user save a document as a file (no native dialog: a download link). */
-export function exportDoc(kind) {
+export function exportDoc(kind, filename = `${kind}.json`) {
   const blob = new Blob([JSON.stringify(state[kind], null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${kind}.json`;
+  a.download = filename;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

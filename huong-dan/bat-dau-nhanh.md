@@ -18,7 +18,8 @@ Bạn sẽ: chọn một sân có sẵn, chọn một code có sẵn, bấm Ch�
    ![Menu Code mẫu đang mở](anh/code-mau-menu.png)
 
 5. Quay lại tab **2 · Sân**. Ở ô **Tốc độ**, chọn **nhanh nhất** (để khỏi chờ lâu).
-6. Bấm nút xanh **Chạy**. Robot chạy theo vạch.
+6. Bấm nút xanh **Chạy**. Robot chạy theo vạch. Trên điện thoại, các nút **Chạy**, **Dừng**, **+10 ms** nằm trên một thanh luôn ở
+   đáy màn hình.
 7. Đọc ô **Kết quả** bên phải:
    - **Hoàn thành: Có** nghĩa là thân xe đã chạm vạch đích (ô ca-rô đen trắng).
    - **Thời gian**: robot mất bao nhiêu giây (giây trong mô phỏng, không phải giây bạn chờ).
@@ -36,4 +37,8 @@ Bạn sẽ: chọn một sân có sẵn, chọn một code có sẵn, bấm Ch�
 - Hiểu kết quả và mức mô phỏng: [Mô phỏng và kết quả](muc-mo-phong.md).
 - Sửa code: [Code](code.md).
 
-Mọi thứ bạn làm được **tự lưu trong trình duyệt** này. Đóng trang mở lại vẫn còn.
+Mọi thứ bạn làm được **tự lưu trong trình duyệt** này. Đóng trang mở lại vẫn còn. Muốn quay về sân lúc đầu: menu **Sân** → **Về sân
+mẫu**.
+
+**Trên điện thoại:** sân mới mở đang **khoá**: kéo một ngón trên sân là cuộn trang, không vẽ nhầm. Muốn vẽ, sửa trên sân thì bấm nút
+**Mở khoá để vẽ** ngay dưới sân; xong bấm **Khoá lại để cuộn**.

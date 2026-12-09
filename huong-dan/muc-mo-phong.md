@@ -11,7 +11,8 @@ Cột bên phải tab **2 · Sân**: chạy robot, chọn mức "đời thật",
 - **+10 ms**: chạy thêm 10 mili giây rồi dừng, để xem từng bước.
 - **Tốc độ**: **×1** (bằng thời gian thật), **×4**, **nhanh nhất**.
 
-Sửa bất cứ gì (sân, code, robot, cài đặt) thì lần chạy sau bắt đầu lại từ đầu.
+Sửa bất cứ gì (sân, code, robot, cài đặt) thì lần chạy sau bắt đầu lại từ đầu. Sửa sân sau một lần chạy thì ô **Kết quả** mờ đi kèm
+dòng "Sân đã đổi, bấm Chạy để chấm lại". Lúc xe đang chạy thì không sửa được sân: bấm một công cụ thì xe tạm dừng trước.
 
 ## 2. Kết quả
 
@@ -21,12 +22,12 @@ Sửa bất cứ gì (sân, code, robot, cài đặt) thì lần chạy sau bắ
   - **Có**: bất kỳ phần nào của thân xe chạm vạch đích;
   - **Không**: xe dừng trước khi chạm đích;
   - **Chạy thử**: sân chưa có đích, xe chạy để thử code, không tính hoàn thành.
-- **Thời gian**: thời gian trong mô phỏng tới lúc chạm đích. Chưa chạm đích thì ghi "– (chạy … s)".
+- **Thời gian**: thời gian trong mô phỏng tới lúc chạm đích. Chưa chạm đích thì ghi "–"; giây lúc dừng nằm ở dòng lý do.
 - Dòng dưới cho biết **vì sao dừng**:
   - **Chạm đích**;
   - **Rời vạch quá lâu**: xe ở xa mọi vạch hơn 2 giây;
   - **Ra khỏi sân**;
-  - **Hết giờ**: chạy quá **60 giây** mà chưa chạm đích;
+  - **Hết giờ**: chạy quá **60 giây** mà chưa chạm đích (nếu xe đứng yên thì có thêm "xe đứng yên từ giây …");
   - **Lỗi khi chạy code**, **Lỗi dịch code**.
 
   Cùng dòng đó có **lệch vạch trung bình** (mm) và số lần **mất vạch**: hai số tốt để so hai bản code.

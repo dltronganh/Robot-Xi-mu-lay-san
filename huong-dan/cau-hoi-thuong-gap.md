@@ -25,7 +25,8 @@ Code chưa giữ được xe trên vạch. Thử **Dò line nâng cao**, giảm 
 [Mô phỏng và kết quả](muc-mo-phong.md#2-kết-quả).
 
 **"Hết giờ" là sao?**
-Mỗi lượt chạy tối đa 60 giây (thời gian trong mô phỏng). Quá 60 giây chưa chạm đích thì dừng.
+Mỗi lượt chạy tối đa 60 giây (thời gian trong mô phỏng). Quá 60 giây chưa chạm đích thì dừng. Nếu xe đứng yên, dòng lý do ghi thêm
+"xe đứng yên từ giây …": thường do code dừng xe (ví dụ siêu âm thấy vật cản gần) hay xe kẹt.
 
 **Vì sao lần này hoàn thành, lần sau lại không?**
 Có thể bạn đã đổi **seed** hoặc **mức mô phỏng**. Cùng seed và cùng mọi thứ thì kết quả luôn y hệt.
@@ -41,7 +42,7 @@ Bạn chọn nhầm tệp (ví dụ tệp robot). Sân đang có không bị đ�
 Mắt robot giờ thấy vạch sáng hơn nền. Trong code mẫu, đổi `#define LINE HIGH` thành `#define LINE LOW`.
 
 **Lỡ xoá mất vạch?**
-Bấm **Hoàn tác** (Ctrl+Z). Mọi thay đổi trên sân đều hoàn tác được. Riêng **Bắt đầu từ mẫu** ở Xưởng thì không hoàn tác được (trang
+Bấm **Hoàn tác** (Ctrl+Z). Mọi thay đổi trên sân đều hoàn tác được, kể cả **Sân trống**. Riêng **Bắt đầu từ mẫu** ở Xưởng thì không hoàn tác được (trang
 hỏi trước).
 
 **Code ở đây có nạp được vào Arduino thật không?**
@@ -50,7 +51,15 @@ ngữ (xem [Code](code.md#6-viết-được-gì-chưa-được-gì)), và robot 
 mẫu là mức mắt báo khi thấy vạch đen: kiểm tra mô-đun mắt của bạn.
 
 **Dùng trên điện thoại được không?**
-Được, giao diện tự xếp lại cho màn hẹp. Vẽ sân chính xác và nối dây thì làm trên máy tính dễ hơn.
+Được, giao diện tự xếp lại cho màn hẹp: các công cụ nằm trên một dải kéo ngang, tuỳ chọn gập sau nút **Tuỳ chọn**, nút **Chạy** luôn ở
+đáy màn hình. Vẽ sân chính xác và nối dây thì làm trên máy tính dễ hơn.
+
+**Trên điện thoại, cuộn trang thì vẽ nhầm một vạch lên sân?**
+Bản mới sửa rồi: sân mở ra đang **khoá**, kéo một ngón trên sân là cuộn trang. Muốn vẽ thì bấm **Mở khoá để vẽ** dưới sân (khi đó
+một ngón vẽ, hai ngón dời và phóng sân); xong bấm **Khoá lại để cuộn**. Vạch đã lỡ vẽ: **Hoàn tác**, hoặc dùng **Tẩy**.
+
+**Sân của tôi khác sân mẫu?**
+Trang nhớ sân bạn đã sửa trong trình duyệt. Muốn sân mẫu lúc đầu: menu **Sân** → **Về sân mẫu** (hoàn tác được).
 
 ![Trang trên điện thoại](anh/dien-thoai.png)
 

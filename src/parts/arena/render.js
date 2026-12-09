@@ -110,7 +110,7 @@ export class View {
   drawTrack(track, { showGaps = true, selected = null, hover = null, finishOn = false } = {}) {
     const g = this.ctx, s = this.scale;
     g.save();
-    g.fillStyle = '#eef0ec'; g.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    g.fillStyle = this.bg || '#eef0ec'; g.fillRect(0, 0, this.canvas.width, this.canvas.height);
     const [x0, y0] = this.px(0, track.size.h);
     g.fillStyle = track.floor.color || '#fff';
     g.fillRect(x0, y0, track.size.w * s, track.size.h * s);
@@ -124,7 +124,7 @@ export class View {
       g.fillStyle = '#8a6200'; g.beginPath(); g.arc(cx, cy, 4.5, 0, Math.PI * 2); g.fill(); // centre: grab here
       // label only for the selected or pointed lamp, so overlapping lamps stay readable
       if (isSel('lamp', i) || (hover && hover.kind === 'lamp' && hover.i === i)) {
-        this.label(`đèn ${L.id || i + 1} · ${LAMP_SHORT[L.kind] || 'đèn'} · ${luxText(L)}`, cx + 8, cy + 20);
+        this.label(`Đèn ${/(\d+)$/.exec(L.id || '')?.[1] ?? i + 1} · ${LAMP_SHORT[L.kind] || 'đèn'} · ${luxText(L)}`, cx + 8, cy + 20);
       }
     });
     // lines: every piece flattened by the core (the very same polylines the sensors see); consecutive segments of
@@ -236,25 +236,24 @@ export class View {
   }
 
   /** Preview of the next straight segment: a translucent band as wide as the line, with a thin dashed centre. */
-  previewLine(ax, ay, bx, by, w) {
-    const g = this.ctx;
-    g.save();
-    g.lineCap = 'round'; g.strokeStyle = 'rgba(123, 63, 184, 0.28)'; g.lineWidth = w;
-    g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
-    g.strokeStyle = SNAP; g.lineWidth = 1.5; g.setLineDash([6, 4]);
-    g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
-    g.restore();
-  }
+  previewLine(ax, ay, bx, by, w, style = 'solid') { this.previewPath([[ax, ay], [bx, by]], w, style); }
 
-  /** Preview of a curved path (canvas points), same look as previewLine. */
-  previewPath(pts, w) {
+  /**
+   * Preview of the next segment or shape (canvas points) in the chosen line style: a translucent purple band as wide
+   * as the line (dashed for "Đứt"), or the thin blue gap guide for "Bỏ trống"; a thin dashed centre line on top.
+   */
+  previewPath(pts, w, style = 'solid') {
     if (pts.length < 2) return;
-    const g = this.ctx;
+    const g = this.ctx, s = this.scale;
+    const path = () => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); };
     g.save();
-    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(123, 63, 184, 0.28)'; g.lineWidth = w;
-    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.stroke();
+    g.lineJoin = 'round';
+    if (style === 'none') { g.strokeStyle = '#2f6aad'; g.lineWidth = 2; g.setLineDash([3, 5]); path(); g.stroke(); g.restore(); return; }
+    g.lineCap = style === 'dashed' ? 'butt' : 'round'; g.strokeStyle = 'rgba(123, 63, 184, 0.32)'; g.lineWidth = w;
+    if (style === 'dashed') g.setLineDash([40 * s, 30 * s]);
+    path(); g.stroke();
     g.strokeStyle = SNAP; g.lineWidth = 1.5; g.setLineDash([6, 4]);
-    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.stroke();
+    path(); g.stroke();
     g.restore();
   }
 
@@ -267,6 +266,14 @@ export class View {
     if (m.finish) { const f = finishRect(m.finish); const corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [f.cx + f.ux * f.hu * a - f.uy * f.hv * b, f.cy + f.uy * f.hu * a + f.ux * f.hv * b]); g.lineWidth = 3; this.path(corners); g.closePath(); g.fill(); g.stroke(); }
     if (m.lamp) { const [cx, cy] = this.px(m.lamp.x, m.lamp.y); g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, Math.max(10, m.lamp.r * s), 0, Math.PI * 2); g.fill(); g.stroke(); }
     if (m.obstacle) { g.lineWidth = 3; this.path(m.obstacle.points); g.closePath(); g.fill(); g.stroke(); }
+    g.restore();
+  }
+
+  /** The segment chosen in the edit tool: a blue outline around it. */
+  selectMark(runs) {
+    const g = this.ctx, s = this.scale;
+    g.save(); g.strokeStyle = 'rgba(31, 102, 214, 0.55)'; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const r of runs) { g.lineWidth = Math.max(8, (r.seg[0]?.width ?? 20) * s + 10); this.path(r.pts); g.stroke(); }
     g.restore();
   }
 
@@ -295,7 +302,11 @@ export class View {
     g.font = '600 13px system-ui';
     const w = g.measureText(text).width + 14, h = 24;
     let bx = at === 'top' ? x - w / 2 : x, by = y;
-    bx = Math.max(4, Math.min(this.cssW - w - 4, bx)); by = Math.max(4, Math.min(this.cssH - h - 4, by));
+    // kept inside the field (not over the grey margin), or the canvas when the field is narrower than the bubble
+    const fx0 = Math.max(0, this.ox), fy0 = Math.max(0, this.oy);
+    const fx1 = Math.min(this.cssW, this.ox + this.w * this.scale), fy1 = Math.min(this.cssH, this.oy + this.h * this.scale);
+    const [l, r] = fx1 - fx0 >= w + 8 ? [fx0, fx1] : [0, this.cssW], [t, b] = fy1 - fy0 >= h + 8 ? [fy0, fy1] : [0, this.cssH];
+    bx = Math.max(l + 4, Math.min(r - w - 4, bx)); by = Math.max(t + 4, Math.min(b - h - 4, by));
     g.fillStyle = 'rgba(28, 32, 38, 0.92)';
     g.beginPath(); g.roundRect ? g.roundRect(bx, by, w, h, 6) : g.rect(bx, by, w, h); g.fill();
     g.fillStyle = '#fff'; g.textBaseline = 'middle';
@@ -308,6 +319,10 @@ export class View {
     const g = this.ctx;
     g.font = '12px system-ui';
     const w = g.measureText(text).width;
+    // inside the field: flip to the left of the point when it would run over the right edge
+    const right = Math.min(this.cssW, this.ox + this.w * this.scale) - 4, left = Math.max(0, this.ox) + 4;
+    if (x + w + 3 > right) x = Math.max(left, x - w - 16);
+    y = Math.max(Math.max(0, this.oy) + 14, Math.min(Math.min(this.cssH, this.oy + this.h * this.scale) - 4, y));
     g.fillStyle = 'rgba(255, 255, 255, 0.9)'; g.fillRect(x - 3, y - 12, w + 6, 16);
     g.fillStyle = '#5c4300'; g.fillText(text, x, y);
   }
@@ -355,7 +370,14 @@ export class View {
   }
 
   /** The robot at its start pose before a run (real size from the workshop), with a turn handle while placing. */
-  drawRobotAt(robot, pose, { handle = false } = {}) {
+  /** Clip the next drawing to the field (robot, beams and labels never spill over the margin and the hint). */
+  clipField() {
+    const g = this.ctx;
+    g.beginPath(); g.rect(this.ox, this.oy, this.w * this.scale, this.h * this.scale); g.clip();
+  }
+
+  drawRobotAt(robot, pose, opts = {}) { const g = this.ctx; g.save(); this.clipField(); try { this.drawRobotAt0(robot, pose, opts); } finally { g.restore(); } }
+  drawRobotAt0(robot, pose, { handle = false } = {}) {
     const g = this.ctx, { x, y, theta } = pose, c = Math.cos(theta), sn = Math.sin(theta);
     this.body(robot, x, y, theta, handle ? 'rgba(40, 90, 160, 0.45)' : 'rgba(40, 90, 160, 0.3)', handle ? 2.5 : 1.5);
     for (const p of robot.parts) {
@@ -389,7 +411,8 @@ export class View {
     pts.forEach((p, i) => { const [x, y] = this.px(p[0], p[1]); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
   }
 
-  drawRobot(robot, frame) {
+  drawRobot(robot, frame) { const g = this.ctx; g.save(); this.clipField(); try { this.drawRobot0(robot, frame); } finally { g.restore(); } }
+  drawRobot0(robot, frame) {
     if (!frame) return;
     const g = this.ctx, s = this.scale;
     const { x, y, theta } = frame.pose;

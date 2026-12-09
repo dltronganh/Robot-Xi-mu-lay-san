@@ -11,7 +11,7 @@
 // curve, a free-hand stroke). Erasing a segment in the middle of a piece splits the piece in two; circles and grids
 // are erased whole.
 
-import { hypot } from '../core/dmath.js';
+import { hypot, sin, cos, atan2, PI } from '../core/dmath.js';
 
 const copy = o => JSON.parse(JSON.stringify(o));
 
@@ -131,4 +131,56 @@ export function patchShape(track, pi, patch) {
   if (p.circle) Object.assign(p.circle, patch);
   if (p.grid) Object.assign(p.grid, patch);
   return t;
+}
+
+// ---------- boxes (obstacles): resize by an edge or a corner, turn by a handle ----------
+// A box is stored as its four corners. Its frame: centre, angle of the first edge, width along it, height across.
+const r1 = v => Math.round(v * 10) / 10;
+export function boxFrame(points) {
+  const [p0, p1, , p3] = points;
+  const cx = (points[0][0] + points[1][0] + points[2][0] + points[3][0]) / 4, cy = (points[0][1] + points[1][1] + points[2][1] + points[3][1]) / 4;
+  const ux = p1[0] - p0[0], uy = p1[1] - p0[1], w = hypot(ux, uy);
+  const a = atan2(uy, ux);
+  // height measured along the left normal of the first edge (negative when the box lies to its right)
+  const h = (-(p3[0] - p0[0]) * uy + (p3[1] - p0[1]) * ux) / (w || 1);
+  return { cx, cy, a, w, h: Math.abs(h), flip: h < 0 };
+}
+/** Corners of a frame, in the order the app draws boxes (start corner, along, opposite, across). */
+export function boxPoints(f) {
+  const c = cos(f.a), s = sin(f.a), hy = f.flip ? -1 : 1;
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => {
+    const lx = sx * f.w / 2, ly = sy * hy * f.h / 2;
+    return [r1(f.cx + c * lx - s * ly), r1(f.cy + s * lx + c * ly)];
+  });
+}
+/** Handles of a box: 4 corners, 4 edge middles, 1 turn handle (`turnGap` mm beyond the far edge). */
+export function boxHandles(points, turnGap) {
+  const f = boxFrame(points), c = cos(f.a), s = sin(f.a), hy = f.flip ? -1 : 1;
+  const at = (lx, ly) => [f.cx + c * lx - s * ly * hy, f.cy + s * lx + c * ly * hy];
+  const out = [];
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) out.push({ type: 'corner', sx, sy, xy: at(sx * f.w / 2, sy * f.h / 2) });
+  for (const [sx, sy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) out.push({ type: 'edge', sx, sy, xy: at(sx * f.w / 2, sy * f.h / 2) });
+  // the turn handle sits on the side the box's own frame calls "up" for an unmirrored box (its left normal), so it
+  // stays above a box drawn either way round
+  out.push({ type: 'turn', sx: 0, sy: hy, xy: at(0, hy * (f.h / 2 + turnGap)), from: at(0, hy * f.h / 2) });
+  return out;
+}
+/**
+ * Box after dragging handle h to p. Corner / edge: the opposite corner / edge stays put; sizes snap to `step` (mm,
+ * 0 = none), at least `min`. Turn: the box turns about its centre, in steps of `angleStep` degrees (0 = free).
+ */
+export function dragBox(points, h, p, { step = 0, min = 20, angleStep = 15 } = {}) {
+  const f = boxFrame(points), c = cos(f.a), s = sin(f.a), hy = f.flip ? -1 : 1;
+  if (h.type === 'turn') {
+    let a = atan2(p[1] - f.cy, p[0] - f.cx) - PI / 2; // the handle sits 90 degrees left of the first edge
+    if (angleStep) { const k = angleStep * PI / 180; a = Math.round(a / k) * k; }
+    return boxPoints({ ...f, a });
+  }
+  // pointer in the box's own frame
+  const dx = p[0] - f.cx, dy = p[1] - f.cy, qx = c * dx + s * dy, qy = (-s * dx + c * dy) * hy;
+  const snap = v => Math.max(min, step ? Math.round(v / step) * step : v);
+  let { w, h: hh } = f, lx = 0, ly = 0;
+  if (h.sx) { const fixed = -h.sx * f.w / 2; w = snap(Math.abs(qx - fixed)); lx = fixed + h.sx * w / 2; }
+  if (h.sy) { const fixed = -h.sy * f.h / 2; hh = snap(Math.abs(qy - fixed)); ly = fixed + h.sy * hh / 2; }
+  return boxPoints({ ...f, w, h: hh, cx: f.cx + c * lx - s * ly * hy, cy: f.cy + s * lx + c * ly * hy });
 }

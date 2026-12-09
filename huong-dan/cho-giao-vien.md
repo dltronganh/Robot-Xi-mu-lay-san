@@ -8,8 +8,9 @@ sinh (hoặc mỗi nhóm) một máy tính có trình duyệt.
 ## 1. Chuẩn bị trước giờ học
 
 1. Tự làm thử [Bắt đầu nhanh](bat-dau-nhanh.md) một lần (5 phút).
-2. Vẽ sân bài tập: [Công cụ làm sân](ban-do-cong-cu.md). Nhớ đặt **Xe xuất phát** và **Đích**, nếu không kết quả chỉ là "Chạy thử".
-3. **Lưu sân vào máy**, đổi tên tệp cho rõ ([Lưu sân](ban-do-luu.md)), gửi cho học sinh ([Tải lên](ban-do-tai-len.md)).
+2. Vẽ sân bài tập: [Công cụ làm sân](ban-do-cong-cu.md). Bắt đầu từ menu **Sân** → **Sân trống** (hoặc **Cỡ sân…** để đặt đúng
+   cỡ bạt của trường). Nhớ đặt **Xe** và **Đích** (nhóm **Đặt**), nếu không kết quả chỉ là "Chạy thử".
+3. **Lưu sân vào máy** (tên tệp tự theo tên sân và ngày; [Lưu sân](ban-do-luu.md)), gửi cho học sinh ([Tải lên](ban-do-tai-len.md)).
 4. Ghi kèm cho học sinh: code mẫu nào, **mức mô phỏng** nào, **seed** nào (tệp sân không chứa những thứ này).
 
 Không muốn tự vẽ: dùng sân mẫu hoặc bốn sân thử trong menu **Sân**.
