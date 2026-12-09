@@ -1,0 +1,27 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "track-v1",
+ "title": "TrackDoc: sân (đơn vị mm, trục x sang phải, y lên trên, góc độ ngược chiều kim đồng hồ)",
+ "type": "object",
+ "required": ["format", "size", "floor", "inks", "route", "start"],
+ "properties": {
+  "format": { "const": "track-v1" },
+  "name": { "type": "string" },
+  "units": { "const": "mm" },
+  "size": { "type": "object", "required": ["w", "h"], "properties": { "w": { "type": "number", "exclusiveMinimum": 0 }, "h": { "type": "number", "exclusiveMinimum": 0 } } },
+  "floor": { "type": "object", "required": ["ir"], "properties": { "ir": { "type": "number", "minimum": 0, "maximum": 1, "description": "độ phản xạ hồng ngoại của nền" }, "color": { "type": "string" }, "surface": { "enum": ["paper", "concrete", "rubber-mat", "glossy"], "description": "mặt sàn, quyết định ma sát ở mức mô phỏng 2; mặc định paper" } } },
+  "inks": { "type": "object", "description": "loại bút: độ phản xạ hồng ngoại tách khỏi màu hiển thị",
+   "additionalProperties": { "type": "object", "required": ["ir"], "properties": { "ir": { "type": "number", "minimum": 0, "maximum": 1 }, "color": { "type": "string" }, "note": { "type": "string" } } } },
+  "route": { "type": "object", "required": ["strokes"], "properties": { "strokes": { "type": "array", "description": "các nét nối tiếp nhau thành MỘT tuyến; đoạn nối giữa hai nét lấy kiểu của nét sau",
+   "items": { "type": "object", "required": ["style", "points"], "properties": {
+    "style": { "enum": ["solid", "dashed", "none"] },
+    "width": { "type": "number", "minimum": 1, "description": "mm; mặc định đề xuất 20" },
+    "ink": { "type": "string" },
+    "dash": { "type": "number", "exclusiveMinimum": 0 }, "gap": { "type": "number", "exclusiveMinimum": 0 },
+    "points": { "type": "array", "minItems": 1, "items": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "minItems": 2, "maxItems": 2 } } } } } } },
+  "start": { "type": "object", "required": ["x", "y"], "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "theta": { "type": "number", "description": "độ" } } },
+  "obstacles": { "type": "array", "items": { "type": "object", "required": ["points"], "properties": { "id": { "type": "string" }, "points": { "type": "array", "minItems": 3 }, "height": { "type": "number" }, "material": { "enum": ["hard", "soft"] } } } },
+  "lights": { "type": "array", "items": { "type": "object", "required": ["x", "y", "r", "level"], "properties": { "id": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "r": { "type": "number" }, "level": { "type": "number", "description": "hồng ngoại môi trường cộng thêm (đơn vị tín hiệu chuẩn hoá)" }, "flicker": { "type": "number", "minimum": 0, "maximum": 1, "description": "độ sâu nhấp nháy 100 Hz" } } } },
+  "ambient": { "type": "object", "properties": { "dc": { "type": "number", "minimum": 0 } } }
+ }
+}

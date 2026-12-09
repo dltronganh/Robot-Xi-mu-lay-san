@@ -1,0 +1,40 @@
+<!doctype html>
+<!--
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+Copyright (c) 2026 Robot Xi-mu-lay-san contributors
+SPDX-License-Identifier: MPL-2.0
+-->
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Robot Xi-mu-lây-sần</title>
+  <!-- Open Props (MIT), Be Vietnam Pro (OFL), self-hosted; then our theme layer and layout -->
+  <link rel="stylesheet" href="src/ui/vendor/open-props/open-props.min.css">
+  <link rel="stylesheet" href="src/ui/vendor/be-vietnam-pro/fonts.css">
+  <link rel="stylesheet" href="src/ui/ui.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="src/app/main.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Robot Xi-mu-lây-sần <span>· mô phỏng dò line</span></h1>
+    <nav role="tablist" aria-label="Ba phần">
+      <button role="tab" data-tab="code" data-icon="code">1 · Code</button>
+      <button role="tab" data-tab="arena" data-icon="map">2 · Sân</button>
+      <button role="tab" data-tab="builder" data-icon="wrench">3 · Xưởng</button>
+    </nav>
+    <span class="header-spacer"></span>
+    <button class="icon-only" data-theme-toggle aria-label="Đổi giao diện sáng / tối" title="Đổi giao diện sáng / tối"></button>
+  </header>
+  <main>
+    <section id="tab-code" role="tabpanel" hidden></section>
+    <section id="tab-arena" role="tabpanel" hidden></section>
+    <section id="tab-builder" role="tabpanel" hidden></section>
+  </main>
+  <noscript>Trang này cần JavaScript.</noscript>
+</body>
+</html>

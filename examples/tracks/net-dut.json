@@ -1,0 +1,270 @@
+{
+ "format": "track-v1",
+ "name": "Sân thử: nét đứt và khe, cả gần góc",
+ "units": "mm",
+ "size": {
+  "w": 1800,
+  "h": 1400
+ },
+ "floor": {
+  "ir": 0.95,
+  "color": "#ffffff"
+ },
+ "inks": {
+  "black": {
+   "ir": 0.05,
+   "color": "#111111",
+   "note": "mực vẽ đen 4-6 % ([CB] §1.2)"
+  },
+  "stabilo": {
+   "ir": 0.76,
+   "color": "#1a1a1a",
+   "note": "bút dạ đen Stabilo: mắt người thấy đen, hồng ngoại thấy 76 % ([CB] §1.2)"
+  }
+ },
+ "route": {
+  "strokes": [
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      300,
+      200
+     ],
+     [
+      600,
+      200
+     ]
+    ]
+   },
+   {
+    "style": "dashed",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      600,
+      200
+     ],
+     [
+      900,
+      200
+     ]
+    ],
+    "dash": 40,
+    "gap": 30
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      900,
+      200
+     ],
+     [
+      1000,
+      200
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      1000,
+      200
+     ],
+     [
+      1000,
+      400
+     ]
+    ]
+   },
+   {
+    "style": "none",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      1000,
+      400
+     ],
+     [
+      1000,
+      520
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      1000,
+      520
+     ],
+     [
+      1000,
+      720
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      1000,
+      720
+     ],
+     [
+      940,
+      720
+     ]
+    ]
+   },
+   {
+    "style": "dashed",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      940,
+      720
+     ],
+     [
+      740,
+      720
+     ]
+    ],
+    "dash": 40,
+    "gap": 30
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      740,
+      720
+     ],
+     [
+      590,
+      720
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      590,
+      720
+     ],
+     [
+      590,
+      840
+     ]
+    ]
+   },
+   {
+    "style": "none",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      590,
+      840
+     ],
+     [
+      590,
+      960
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      590,
+      960
+     ],
+     [
+      590,
+      1110
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      590,
+      1110
+     ],
+     [
+      650,
+      1110
+     ]
+    ]
+   },
+   {
+    "style": "dashed",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      650,
+      1110
+     ],
+     [
+      950,
+      1110
+     ]
+    ],
+    "dash": 40,
+    "gap": 30
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      950,
+      1110
+     ],
+     [
+      1150,
+      1110
+     ]
+    ]
+   }
+  ]
+ },
+ "start": {
+  "x": 180,
+  "y": 200,
+  "theta": 0
+ },
+ "obstacles": [],
+ "lights": [],
+ "ambient": {
+  "dc": 0.02
+ }
+}

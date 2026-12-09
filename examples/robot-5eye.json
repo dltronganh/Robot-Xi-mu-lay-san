@@ -1,0 +1,20 @@
+{
+ "format": "robot-v2",
+ "name": "Xe dò line 5 mắt",
+ "board": "uno",
+ "body": { "length_mm": 150, "width_mm": 120, "axle_from_back_mm": 45, "caster_from_back_mm": 140, "mass_g": 300 },
+ "wheels": { "track_width_mm": 110, "diameter_mm": 65, "motor": "tt-1-48" },
+ "battery": { "type": "4xAA-alkaline" },
+ "parts": [
+  { "id": "line", "type": "ir-array", "model": "tcrt5000-lm393", "count": 5, "spacing_mm": 15, "forward_mm": 70, "left_mm": 0, "height_mm": 8 },
+  { "id": "sonar", "type": "ultrasonic", "model": "hc-sr04", "forward_mm": 75, "left_mm": 0, "angle_deg": 0 },
+  { "id": "drv", "type": "motor-driver", "model": "l298n-like" }
+ ],
+ "wires": [
+  { "from": "line.OUT0", "to": "A0" }, { "from": "line.OUT1", "to": "A1" }, { "from": "line.OUT2", "to": "A2" },
+  { "from": "line.OUT3", "to": "A3" }, { "from": "line.OUT4", "to": "A4" },
+  { "from": "sonar.TRIG", "to": "D2" }, { "from": "sonar.ECHO", "to": "D3" },
+  { "from": "drv.ENA", "to": "D5" }, { "from": "drv.IN1", "to": "D7" }, { "from": "drv.IN2", "to": "D8" },
+  { "from": "drv.ENB", "to": "D6" }, { "from": "drv.IN3", "to": "D9" }, { "from": "drv.IN4", "to": "D10" }
+ ]
+}

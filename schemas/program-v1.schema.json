@@ -1,0 +1,13 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "program-v1",
+ "title": "ProgramDoc: chương trình của người học",
+ "type": "object",
+ "required": ["format", "language", "source"],
+ "properties": {
+  "format": { "const": "program-v1" },
+  "language": { "enum": ["arduino-subset"], "description": "sau: 'arduino-avr' (avr-gcc + avr8js), 'micropython', 'blocks'" },
+  "source": { "type": "string" },
+  "artifact": { "description": "sản phẩm dịch (ví dụ .hex) khi có đường avr-gcc; chưa dùng" }
+ }
+}

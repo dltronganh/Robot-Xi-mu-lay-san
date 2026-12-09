@@ -1,0 +1,144 @@
+{
+ "format": "track-v1",
+ "name": "Sân thử: góc gấp, xe đặt lệch 30°",
+ "units": "mm",
+ "size": {
+  "w": 1800,
+  "h": 1400
+ },
+ "floor": {
+  "ir": 0.95,
+  "color": "#ffffff"
+ },
+ "inks": {
+  "black": {
+   "ir": 0.05,
+   "color": "#111111",
+   "note": "mực vẽ đen 4-6 % ([CB] §1.2)"
+  },
+  "stabilo": {
+   "ir": 0.76,
+   "color": "#1a1a1a",
+   "note": "bút dạ đen Stabilo: mắt người thấy đen, hồng ngoại thấy 76 % ([CB] §1.2)"
+  }
+ },
+ "route": {
+  "strokes": [
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      594,
+      170
+     ],
+     [
+      1450,
+      148
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      1450,
+      148
+     ],
+     [
+      1476,
+      804
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      1476,
+      804
+     ],
+     [
+      594,
+      1206
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      594,
+      1206
+     ],
+     [
+      440,
+      846
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      440,
+      846
+     ],
+     [
+      796,
+      648
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      796,
+      648
+     ],
+     [
+      1024,
+      434
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      1024,
+      434
+     ],
+     [
+      968,
+      330
+     ]
+    ]
+   }
+  ]
+ },
+ "start": {
+  "x": 652,
+  "y": 166,
+  "theta": 30
+ },
+ "obstacles": [],
+ "lights": [],
+ "ambient": {
+  "dc": 0.02
+ }
+}

@@ -1,0 +1,218 @@
+/*
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+ Copyright (c) 2026 Robot Xi-mu-lay-san contributors
+ SPDX-License-Identifier: MPL-2.0
+*/
+/* App layout. Colours, font and base controls come from src/ui/ui.css (theme layer over Open Props). */
+main { padding: 12px 16px 32px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+.stage, .panel section { background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 10px; }
+.panel { display: grid; gap: 10px; }
+.panel h2 { font-size: 14px; margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.toolbar .lbl { color: var(--muted); font-size: 13px; }
+.toolbar.small { font-size: 13px; color: var(--muted); }
+input[type="number"] { width: 72px; }
+canvas.field { width: 100%; display: block; border-radius: 6px; touch-action: none; cursor: crosshair; }
+canvas.cam { width: 96px; height: 72px; image-rendering: pixelated; vertical-align: middle; border: 1px solid var(--line-soft); }
+canvas.preview { width: 100%; max-width: 560px; display: block; border: 1px solid var(--line-soft); border-radius: 6px; }
+.hint, .small, .note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.kpis div { background: var(--panel-2); border-radius: 6px; padding: 6px; text-align: center; }
+.kpis .k { display: block; font-size: 12px; color: var(--muted); }
+.kpis .v { display: block; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.v.good, .diag.good { color: var(--good); } .v.bad, .diag.bad { color: var(--bad); }
+.eyes { display: flex; gap: 6px; align-items: flex-end; height: 64px; }
+.eye { width: 26px; height: 100%; background: var(--panel-2); border-radius: 4px; position: relative; display: flex; flex-direction: column; justify-content: flex-end; }
+.eye .bar { background: var(--eye-bar); border-radius: 4px; }
+.eye span { position: absolute; bottom: -2px; width: 100%; text-align: center; font-size: 11px; }
+pre.serial { height: 120px; overflow: auto; background: #12161b; color: #cde3c1; padding: 6px; border-radius: 6px; margin: 0; font-size: 12px; }
+.editor { display: grid; grid-template-columns: auto 1fr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; height: 60svh; min-height: 320px; }
+.editor .gutter { margin: 0; padding: 8px 6px; background: var(--panel-2); color: var(--muted); text-align: right; font: 13px/1.5 var(--mono); overflow: hidden; user-select: none; }
+.editor textarea { border: 0; border-radius: 0; padding: 8px; resize: none; font: 13px/1.5 var(--mono); background: var(--panel); color: var(--ink); white-space: pre; outline: none; }
+.diag { min-height: 1.4em; font-weight: 600; }
+table.pins { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.pins td, table.pins th { border-bottom: 1px solid var(--line-soft); padding: 3px 4px; text-align: left; }
+label.field { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin: 6px 0; font-size: 14px; }
+label.field input[type="range"], label.field select { grid-column: 1 / -1; width: 100%; }
+label.check { display: block; margin: 6px 0; font-size: 14px; }
+label.file { display: inline-flex; align-items: center; min-height: 36px; border: 1px solid var(--line); border-radius: var(--radius-s); padding: 6px 10px; cursor: pointer; font-size: 14px; }
+label.file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+label.file:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+textarea.json { width: 100%; height: 240px; font: 12px/1.4 var(--mono); }
+code { font-size: 12px; background: var(--panel-2); padding: 0 3px; border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+svg.wiring { width: 100%; height: auto; display: block; background: var(--wire-bg); border: 1px solid var(--line); border-radius: 6px; touch-action: none; user-select: none; }
+svg.wiring .pin:not(.power), svg.wiring .port { cursor: pointer; }
+svg.wiring .pin:focus-visible circle, svg.wiring .port:focus-visible circle { stroke: var(--focus); stroke-width: 4; }
+.facts { margin-top: 8px; }
+.facts td:first-child { color: var(--muted); }
+.diag-box { margin-top: 12px; }
+ul.diaglist { margin: 0 0 6px; padding-left: 18px; font-size: 14px; }
+ul.diaglist li.error { color: var(--bad); font-weight: 600; } ul.diaglist li.warn { color: var(--warn); }
+ul.diaglist li.good { color: var(--good); } ul.diaglist li.note { color: var(--accent); }
+.bad { color: var(--bad); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+details.models { font-size: 14px; margin: 4px 0; }
+table.pins select { font: inherit; font-size: 13px; max-width: 100%; }
+table.pins select.bad { color: var(--bad); }
+
+/* ---- slider + typed number on one row ---- */
+.range-field { margin: 8px 0; font-size: 14px; }
+.range-field > label { display: block; margin-bottom: 2px; }
+.range-row { display: flex; align-items: center; gap: 8px; }
+.range-row input[type="range"] { flex: 1 1 auto; min-width: 0; margin: 0; }
+.range-num { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.range-num input[type="number"] { width: 68px; text-align: right; font-variant-numeric: tabular-nums; min-height: 32px; }
+.range-num .unit { min-width: 2.2em; color: var(--muted); font-size: 13px; }
+
+/* ---- workshop · mechanical: the car stays in view while the settings scroll ---- */
+.mech .carview { background: var(--panel); }
+.mech .carview canvas.preview { height: auto; }
+@media (min-width: 901px) {
+  .mech > .stage { position: sticky; top: var(--sticky-top); max-height: calc(100svh - 2 * var(--sticky-top)); overflow: auto; }
+}
+@media (max-width: 900px) {
+  /* children of the stage become grid items, so the picture can stick while the facts move below the settings */
+  .mech > .stage { display: contents; }
+  .mech .carview { position: sticky; top: 0; z-index: 2; order: 0; padding: 6px; border: 1px solid var(--line-soft);
+    border-radius: var(--radius); box-shadow: 0 2px 6px rgba(0, 0, 0, .08); }
+  .mech .carview canvas.preview { max-height: 30svh; width: auto; max-width: 100%; margin: 0 auto; }
+  .mech > .panel { order: 1; }
+  .mech .facts-wrap { order: 2; background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 10px; }
+}
+
+/* ---- workshop · electrical drawing ---- */
+svg.wiring { background: var(--wire-bg); }
+svg.wiring .w-board { fill: var(--board); }
+svg.wiring .w-ink { fill: var(--board-ink); }
+svg.wiring .w-dim { fill: var(--board-ink-dim); }
+svg.wiring .w-pinlabel { fill: var(--board-ink); font-weight: 600; stroke: var(--board); stroke-width: 3px; paint-order: stroke; }
+svg.wiring .w-pinlabel.power { fill: var(--board-ink-dim); font-weight: 400; }
+svg.wiring path[data-wire] { transition: opacity .12s; }
+svg.wiring.hl path[data-wire]:not(.lit) { opacity: .15; }
+svg.wiring path[data-wire].lit { stroke-width: 4px; }
+@media (prefers-reduced-motion: reduce) { svg.wiring path[data-wire] { transition: none; } }
+
+/* ---- arena: run buttons with icons, selection tools ---- */
+.run-buttons button[data-run="toggle"] { min-width: 9.5em; justify-content: center; }
+.toolbar.small label { display: inline-flex; align-items: center; gap: 4px; }
+.toolbar.small input[type="number"] { width: 70px; }
+
+/* ---- toolbar groups: a label and its buttons wrap together, never apart ---- */
+.toolbar { gap: 6px 14px; }
+.tgroup { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.toolbar.small label { white-space: nowrap; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.on { position: relative; z-index: 1; }
+@media (max-width: 420px) { .tgroup { flex-wrap: wrap; } } /* a group wider than a small phone may still wrap inside */
+
+/* ---- electrical drawing on narrow screens: readable size, scroll sideways ---- */
+.narrow-only { display: none; }
+@media (max-width: 700px) {
+  .wiring-scroll { overflow-x: auto; border-radius: 6px; }
+  .wiring-scroll svg.wiring { width: 760px; max-width: none; touch-action: pan-x pan-y; }
+  .narrow-only { display: block; }
+}
+
+/* grid children may shrink below their content (long select options must not widen the page) */
+.split > *, .panel section, .mech .carview, .mech .facts-wrap { min-width: 0; }
+select { max-width: 100%; }
+/* wire table: fixed columns so long pin names in the lists never widen the page */
+.panel table.pins { table-layout: fixed; }
+.panel table.pins th:nth-child(1) { width: 40%; } .panel table.pins th:nth-child(3) { width: 3.4em; }
+.panel table.pins select { width: 100%; }
+.panel table.pins td { overflow-wrap: anywhere; }
+.facts { overflow-x: auto; }
+
+/* ---- field toolbar (one-choice tools, options row per tool), line-style picker, undo note ---- */
+.main-tools { gap: 6px; }
+.tb-push { flex: 1 1 0; }
+.seg.tools button { gap: 6px; }
+.short { display: none; }
+.opts { background: var(--panel-2); border-radius: var(--radius-s); padding: 4px 8px; gap: 6px 14px; }
+.opts select[data-k="ink"] { width: 13.5em; }
+.opts-end { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.field-hint { margin: 0; padding: 4px 8px; background: var(--panel-2); border-radius: 6px 6px 0 0; color: var(--ink); min-height: 1.9em; }
+.field-wrap { position: relative; }
+.field-wrap canvas.field { border-top-left-radius: 0; border-top-right-radius: 0; }
+.toast { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  background: var(--ink); color: var(--panel); padding: 6px 8px 6px 12px; border-radius: var(--radius-s); box-shadow: var(--shadow-3);
+  font-size: 14px; max-width: calc(100% - 20px); }
+.toast button { background: transparent; color: var(--panel); border-color: var(--panel); }
+.toast button:hover { background: rgba(127, 127, 127, .25); }
+
+/* menu button + its list (WAI-ARIA menu button) */
+.menu-wrap { position: relative; display: inline-flex; }
+.menu-btn svg.ico:last-child { width: .9em; height: .9em; opacity: .75; }
+.style-btn { min-width: 7.5em; justify-content: space-between; color: var(--ink); }
+.toolbar.small .style-btn { min-height: 32px; font-size: 13px; }
+svg.linepic { flex: none; display: block; }
+ul.menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 100%; margin: 0; padding: 4px; list-style: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s); box-shadow: var(--shadow-3); color: var(--ink); }
+.main-tools ul.menu { left: auto; right: 0; }
+ul.menu li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 4px; cursor: pointer; white-space: nowrap; font-size: 14px; min-height: 36px; }
+ul.menu li:hover { background: var(--panel-2); }
+ul.menu li:focus { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--sel); }
+ul.menu li[aria-checked="true"] { font-weight: 600; background: var(--sel); color: var(--accent); }
+ul.menu li[aria-checked="true"]::after { content: '✓'; margin-left: auto; }
+ul.menu .pic { color: var(--ink); }
+
+/* confirm box drawn by the page (no native browser dialog) */
+dialog.confirm { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); padding: 16px 18px;
+  max-width: min(420px, calc(100vw - 32px)); box-shadow: var(--shadow-4); }
+dialog.confirm::backdrop { background: rgba(0, 0, 0, .35); }
+dialog.confirm h2 { font-size: 17px; margin: 0 0 6px; }
+dialog.confirm p { margin: 0 0 14px; }
+.row.end { justify-content: flex-end; }
+button.danger-fill { background: var(--bad); border-color: var(--bad); color: var(--panel); }
+
+/* phone: short tool names, icon-only undo / redo / field menu, so the field shows on the first screen (T-san-dien-thoai) */
+@media (max-width: 600px) {
+  .long { display: none; }
+  .short { display: inline; }
+  .main-tools { gap: 6px 4px; }
+  .seg.tools { flex: 1 1 100%; }
+  .seg.tools button { flex: 1 1 auto; white-space: nowrap; }
+  .tb-push { display: none; }
+  .tb-actions { gap: 4px; margin-left: auto; }
+  .tb-actions > button, .main-tools .menu-btn { padding: 4px 8px; }
+  .seg.tools button { padding: 4px 8px; gap: 4px; }
+  .opts { flex-wrap: wrap; gap: 4px 10px; }
+  .opts-end { margin-left: 0; }
+  .opts select[data-k="ink"] { width: 11em; }
+}
+@media (max-width: 380px) { .seg.tools button { padding: 4px 6px; font-size: 14px; } .tb-actions > button, .main-tools .menu-btn { padding: 4px 6px; } }
+
+/* review fixes: the field never moves when the options row changes (all option rows share one grid cell, the
+   tallest sets the height); disabled toolbar buttons stay focusable; clearer confirm box in dark mode */
+.opts-wrap { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: 8px; }
+.opts-wrap > .opts { grid-area: 1 / 1; margin-bottom: 0; }
+.opts-wrap > .opts[hidden] { display: flex !important; visibility: hidden; }
+button[aria-disabled="true"] { opacity: .5; cursor: default; }
+button[aria-disabled="true"]:hover { background: var(--panel); border-color: var(--line); }
+.toast-key { font-size: 12px; opacity: .8; }
+dialog.confirm::backdrop { background: rgba(0, 0, 0, .55); }
+:root[data-theme="dark"] dialog.confirm { background: var(--panel-2); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) dialog.confirm { background: var(--panel-2); } }
+@media (max-width: 600px) {
+  .field-hint { min-height: calc(3em + 8px); }
+  .tb-actions > button, .main-tools .menu-btn { min-width: 44px; }
+  .opts label:has(select[data-k="ink"]) { flex: 1 1 100%; min-width: 0; }
+  .opts select[data-k="ink"] { width: auto; flex: 1 1 0; min-width: 0; }
+  .toast-key { display: none; }
+}
+
+/* workshop: three ultrasonic ticks and their place / heading */
+fieldset.checks { border: 0; margin: 4px 0; padding: 0; }
+fieldset.checks legend { font-size: 14px; padding: 0; margin-bottom: 2px; }
+fieldset.checks label.check { margin: 4px 0 4px 4px; }
+h3.sub { font-size: 14px; margin: 10px 0 0; }

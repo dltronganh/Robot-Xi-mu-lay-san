@@ -1,0 +1,114 @@
+{
+ "format": "track-v1",
+ "name": "Sân thử: góc nhọn (quay 110° đến 135°)",
+ "units": "mm",
+ "size": {
+  "w": 1800,
+  "h": 1400
+ },
+ "floor": {
+  "ir": 0.95,
+  "color": "#ffffff"
+ },
+ "inks": {
+  "black": {
+   "ir": 0.05,
+   "color": "#111111",
+   "note": "mực vẽ đen 4-6 % ([CB] §1.2)"
+  },
+  "stabilo": {
+   "ir": 0.76,
+   "color": "#1a1a1a",
+   "note": "bút dạ đen Stabilo: mắt người thấy đen, hồng ngoại thấy 76 % ([CB] §1.2)"
+  }
+ },
+ "route": {
+  "strokes": [
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      250,
+      300
+     ],
+     [
+      900,
+      300
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      900,
+      300
+     ],
+     [
+      581.8,
+      618.2
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      581.8,
+      618.2
+     ],
+     [
+      1064.8,
+      747.6
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      1064.8,
+      747.6
+     ],
+     [
+      835.3,
+      1075.3
+     ]
+    ]
+   },
+   {
+    "style": "solid",
+    "width": 20,
+    "ink": "black",
+    "points": [
+     [
+      835.3,
+      1075.3
+     ],
+     [
+      1278.5,
+      997.1
+     ]
+    ]
+   }
+  ]
+ },
+ "start": {
+  "x": 130,
+  "y": 300,
+  "theta": 0
+ },
+ "obstacles": [],
+ "lights": [],
+ "ambient": {
+  "dc": 0.02
+ }
+}

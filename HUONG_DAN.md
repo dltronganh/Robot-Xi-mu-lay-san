@@ -1,0 +1,287 @@
+# Hướng dẫn sử dụng Robot Xi-mu-lây-sần
+
+Robot Xi-mu-lây-sần là phần mềm mô phỏng robot chạy ngay trong trình duyệt. Bạn vẽ đường đua, viết code kiểu Arduino, lắp
+robot, rồi bấm **Chạy** để xem robot dò line có về đích không. Không cần cài đặt, không cần tài khoản, miễn phí.
+
+Trang có ba phần, chọn ở thanh trên cùng: **1 · Code**, **2 · Sân**, **3 · Xưởng**. Nút hình mặt trăng / mặt trời ở góc phải đổi
+giao diện sáng / tối.
+
+Mục lục:
+[Bắt đầu trong 5 phút](#bắt-đầu-trong-5-phút) ·
+[Sân](#2--sân) ·
+[Code](#1--code) ·
+[Xưởng](#3--xưởng) ·
+[Gợi ý bài tập cho lớp](#gợi-ý-bài-tập-cho-lớp) ·
+[Câu hỏi thường gặp](#câu-hỏi-thường-gặp) ·
+[Gửi góp ý](#gửi-góp-ý)
+
+---
+
+## Bắt đầu trong 5 phút
+
+1. **Mở trang.** Lần đầu mở, trang đã có sẵn một sân mẫu, một robot 5 mắt và code dò line.
+2. **Chọn sân.** Vào tab **2 · Sân**, bấm nút **Sân** (góc phải thanh công cụ), chọn **Sân thử: góc vuông**.
+3. **Chọn code.** Vào tab **1 · Code**, bấm **Code mẫu**, chọn **Dò line nâng cao (PD, góc gấp, khe)**. Dòng dưới khung code báo
+   "Code không lỗi" là được.
+4. **Chạy.** Quay lại tab **2 · Sân**, bấm **Chạy**. Muốn nhanh thì đổi **Tốc độ** sang **nhanh nhất**.
+5. **Xem kết quả.** Ô **Kết quả** bên phải cho biết robot **Về đích** chưa, mất bao nhiêu **Thời gian**, đi được bao nhiêu phần trăm
+   **Quãng đường**.
+
+Rồi thử đổi sang **Dò line cơ bản (P)** và chạy lại trên cùng sân: hai bản code khác nhau thế nào?
+
+![Sân mẫu sau khi robot về đích: bên trái là sân, bên phải là nút Chạy, mức mô phỏng và kết quả](assets/huong-dan/01-san-chay-xong.png)
+
+---
+
+## 2 · Sân
+
+Sân là nơi vẽ đường đua và cho robot chạy. Sân nhìn từ trên xuống, đơn vị là milimét.
+
+### Công cụ làm sân
+
+Thanh công cụ có bốn nút, mỗi lúc chọn một:
+
+| Nút | Làm gì |
+|---|---|
+| **Vẽ đường** | Kéo chuột (hoặc ngón tay) trên sân để vẽ. Nét mới nối tiếp từ điểm cuối của nét trước (ô đỏ). |
+| **Xe xuất phát** | Kéo thân xe để dời. Kéo chấm tròn ở mũi xe để xoay (bắt góc mỗi 15°, giữ Shift để xoay tự do). Bấm chỗ khác trên sân để đưa xe tới đó. Có ô gõ **Vị trí x**, **y**, **Hướng** và nút **Xoay trái 15°**, **Xoay phải 15°**. |
+| **Vật cản** | Kéo ở chỗ trống để thêm một hộp. Bấm vào hộp để chọn, kéo để dời. Robot có siêu âm sẽ "thấy" vật cản. |
+| **Đèn** | Bấm chỗ trống để thêm một đèn. Đèn chiếu vào làm mắt hồng ngoại bị nhiễu (từ mức mô phỏng 1). |
+
+Khi đang chọn một đèn, vật cản hoặc xe: phím mũi tên để dời, **Delete** để xoá, **Q** và **E** để xoay xe. Đèn và vật cản còn có
+nút **Thêm … giữa sân** và **Danh sách …** để làm bằng bàn phím.
+
+### Kiểu vạch
+
+Khi chọn **Vẽ đường**, hàng tuỳ chọn bên dưới có:
+
+- **Kiểu vạch**: **Liền**, **Đứt** (40 mm vạch, 30 mm trống), **Bỏ trống** (đoạn không kẻ vạch: xe phải tự đi qua, dùng để làm khe).
+- **Màu vạch**: **Mực đen** (mắt hồng ngoại thấy rõ) hoặc **Bút dạ** (mắt người thấy đen, nhưng mắt hồng ngoại gần như không thấy,
+  giống ngoài đời).
+- **Bề rộng**: 10 đến 40 mm, mặc định 20 mm.
+- **Xoá nét vừa vẽ**, **Xoá hết đường**.
+
+### Hoàn tác
+
+Mọi thay đổi trên sân đều hoàn tác được: nút **Hoàn tác** (Ctrl+Z) và **Làm lại** (Ctrl+Y). Sau một bước lớn (xoá hết đường, về sân
+mẫu, mở sân thử) sẽ hiện một dòng nhắc ở cuối sân, có nút **Hoàn tác** ngay đó.
+
+### Menu Sân
+
+Nút **Sân** ở góc phải thanh công cụ:
+
+- **Về sân mẫu**: sân lúc mới mở trang.
+- **Sân thử**: bốn sân dựng sẵn để thử code dò line: **góc vuông**, **góc nhọn**, **nét đứt và khe**, **góc gấp, xe đặt lệch 30°**.
+- **Lưu sân vào máy**: tải sân về thành tệp `.json`. Giáo viên có thể vẽ một sân rồi gửi tệp này cho cả lớp.
+- **Mở sân từ máy…**: mở lại tệp `.json` đã lưu.
+
+![Menu Sân: về sân mẫu, bốn sân thử, lưu và mở sân](assets/huong-dan/02-menu-san.png)
+
+### Chạy
+
+- **Chạy** / **Tạm dừng** / **Chạy tiếp**: một nút, bấm lại để đổi.
+- **Dừng**: dừng hẳn, đưa xe về chỗ xuất phát (vẫn giữ kết quả lần vừa chạy).
+- **+10 ms**: chạy thêm 10 mili giây rồi dừng, để xem từng bước.
+- **Tốc độ**: **×1** (bằng thời gian thật), **×4**, **nhanh nhất**.
+
+Sửa bất cứ gì (sân, code, robot) thì lần chạy sau bắt đầu lại từ đầu.
+
+### Mức mô phỏng
+
+Robot ngoài đời không hoàn hảo. Mức mô phỏng cho bạn chọn "đời thật" tới đâu:
+
+| Mức | Có gì |
+|---|---|
+| **Mức 0 · Lý tưởng** | Không nhiễu. Mọi mắt, mọi motor giống hệt nhau. Code "cứng" chạy được ở đây chưa chắc chạy ngoài đời. |
+| **Mức 1 · Nhiễu tín hiệu** (mặc định) | Cảm biến có nhiễu. Mỗi mắt, mỗi motor lệch nhau một chút. Ánh sáng phòng và đèn ảnh hưởng mắt hồng ngoại. Nhiều siêu âm bắn gần nhau thì nghe nhầm nhau. |
+| **Mức 2 · Gần thật (trượt + pin)** | Như mức 1, thêm bánh trượt khi tăng tốc gấp hoặc cua gắt, và pin yếu dần làm motor chậm lại. |
+
+Mở **Chỉnh từng yếu tố thật** để bật / tắt riêng từng thứ:
+
+- **Nhiễu tín hiệu cảm biến**
+- **Linh kiện lệch nhau (mắt, motor)**
+- **Ánh sáng môi trường, đèn nhấp nháy**
+- **Siêu âm nghe nhầm tiếng vọng của nhau (khi có nhiều cái)**
+- **Bánh trượt (ma sát sàn)**
+- **Pin yếu dần, sụt áp khi tải**
+- **Pin lúc bắt đầu** (5 đến 100 %), **Pin hết nhanh hơn** (×1 là thật; ×10, ×100, ×1000 để xem pin yếu mà không phải chờ lâu).
+- **Mặt sàn**: giấy / bìa, bê tông, thảm cao su, sàn bóng có bụi. Sàn càng trơn, bánh càng dễ trượt.
+
+Thêm hai ô ngoài cùng: **Nhiệt độ** (làm thay đổi tốc độ âm thanh, nên ảnh hưởng siêu âm) và **Ánh sáng phòng** (0 = tối, 0,4 =
+nắng chiếu vào).
+
+![Bảng bên phải với mục Chỉnh từng yếu tố thật đang mở](assets/huong-dan/04-muc-mo-phong.png)
+
+### Số ngẫu nhiên (seed)
+
+Nhiễu trong mô phỏng được tạo từ một con số gọi là **seed**. Cùng sân, cùng robot, cùng code, cùng mức và cùng seed thì chạy lại ra
+**y hệt** (cùng nhiễu, cùng kết quả). Đổi seed là có một "lần chạy khác" với nhiễu khác. Muốn biết code có chắc chắn không, hãy chạy
+với vài seed khác nhau.
+
+### Kết quả
+
+- **Về đích**: **Có** hoặc **Chưa**.
+- **Thời gian**: thời gian trong mô phỏng (không phải thời gian bạn chờ).
+- **Quãng đường**: robot đi được bao nhiêu phần trăm đường đua.
+- Dòng bên dưới cho biết lý do dừng: **Về đích**, **Rời vạch quá lâu**, **Ra khỏi sân**, **Hết giờ** (3 phút), **Lỗi khi chạy code**,
+  **Lỗi dịch code**; cùng với **lệch vạch trung bình** (mm) và số lần **mất vạch**.
+- **Chi tiết kỹ thuật**: mức mô phỏng, seed và "dấu vết" (một mã ngắn). Hai lần chạy có cùng dấu vết là giống hệt nhau từng bước.
+
+Ô **Cảm biến** cho thấy từng mắt đang đọc gì, siêu âm đo được bao nhiêu cm (có chữ "nghe nhầm" nếu bắt nhầm tiếng vọng), mỗi motor
+đang chạy bao nhiêu phần trăm, điện áp pin, và báo **BÁNH ĐANG TRƯỢT**. Ô **Serial Monitor** hiện những gì code in ra bằng
+`Serial.print`.
+
+![Sân thử nét đứt và khe, chạy với code nâng cao](assets/huong-dan/05-san-thu-net-dut.png)
+
+---
+
+## 1 · Code
+
+Viết code cho robot bằng ngôn ngữ kiểu Arduino (C), có `setup()` và `loop()` như Arduino thật.
+
+### Viết được gì, chưa được gì
+
+Mở **Hỗ trợ một phần Arduino C: xem danh sách** ở bảng bên phải.
+
+- **Có:** biến, mảng, hàm, `if` / `while` / `for` / `switch`, `pinMode`, `digitalRead` / `digitalWrite`, `analogRead` /
+  `analogWrite`, `millis`, `delay`, `pulseIn`, `Serial`.
+- **Chưa có:** con trỏ, `String`, thư viện ngoài (`#include` thư viện).
+
+Đây là bản mô phỏng ở mức chân của bo Arduino Uno: code đọc / ghi đúng các chân như trên bo thật.
+
+### Code mẫu
+
+Nút **Code mẫu** có ba bài:
+
+- **Dò line cơ bản (P)**: bài ngắn, lái theo độ lệch của line (điều khiển P). Dễ đọc, hợp để bắt đầu.
+- **Dò line nâng cao (PD, góc gấp, khe)**: tính vị trí line bằng trung bình có trọng số các mắt; lái bằng PD (thêm khâu D cho bớt lắc);
+  lệch nhiều thì chạy chậm lại; gặp góc gấp thì quay tại chỗ; mất line ở khe hay nét đứt thì đi thẳng một đoạn, vẫn không thấy thì
+  lùi lại và quét hai bên. Có siêu âm phía trước thì dừng trước vật cản.
+- **Đo siêu âm (mọi cảm biến đang gắn)**: đọc lần lượt từng siêu âm đang gắn trên robot, in khoảng cách ra Serial.
+
+Nếu khung đang có code bạn tự viết, trang sẽ hỏi trước khi thay bằng code mẫu.
+
+Đầu mỗi code mẫu có các hằng số để chỉnh, ví dụ `BASE` (tốc độ nền) và `KP` (độ gắt khi lái) trong bản cơ bản; `MAX_SPEED`,
+`MIN_SPEED`, `KP`, `KD` trong bản nâng cao.
+
+![Tab Code với menu Code mẫu đang mở, bên phải là bảng chân robot](assets/huong-dan/03-code-mau.png)
+
+### Kiểm tra code
+
+Bấm **Kiểm tra code** để dịch thử. Có lỗi thì dòng dưới khung báo **Dòng … : …** và tô sáng dòng lỗi. Không lỗi thì báo
+"Code không lỗi. Sang tab Sân để chạy." Code được lưu tự động khi bạn gõ.
+
+Bảng **Robot nối vào chân nào** bên phải cho biết mỗi linh kiện nối vào chân nào của bo. Mắt dò line đánh số từ trái sang phải
+(mắt 0 là mắt bên trái). Đổi dây ở tab Xưởng thì bảng này đổi theo, và **code phải sửa theo** cho khớp chân.
+
+### Serial
+
+Dùng `Serial.begin(9600);` trong `setup()`, rồi `Serial.print(...)` / `Serial.println(...)`. Chữ in ra hiện ở ô **Serial Monitor**
+trong tab Sân khi chạy.
+
+---
+
+## 3 · Xưởng
+
+Xưởng là nơi lắp robot. Có hai phần: **Cơ khí** và **Điện**. Nút **Bắt đầu từ mẫu** cho chọn nhanh **Xe 2 mắt**, **Xe 3 mắt** hoặc
+**Xe 5 mắt** (thay robot đang chỉnh, không hoàn tác được nên trang sẽ hỏi trước).
+
+### Cơ khí
+
+Hình robot nhìn từ trên xuống, có kích thước. Gốc toạ độ là **tâm trục bánh** (chấm cam): xe quay tại chỗ quanh điểm này. Mọi vị trí
+tính bằng mm từ đó.
+
+Bảng bên phải, mỗi ô có thanh kéo và ô gõ số:
+
+- **Thân xe**: Dài, Rộng, Trục bánh cách đuôi xe, Bánh tự lựa cách đuôi xe.
+- **Bánh xe**: Khoảng cách hai bánh, Đường kính bánh, **Động cơ** (motor TT vàng 1:48), **Pin** (4 pin AA kiềm 6 V, 4 pin AA sạc
+  4,8 V, 2 pin 18650 7,2 V).
+- **Thanh cảm biến dò line**: Số mắt (1 đến 8), Khoảng cách mắt, Cách trục bánh về phía trước, Lệch sang trái, Độ cao lắp so với sàn,
+  **Loại mắt** (TCRT5000 ra số, hoặc kiểu QTR-A ra analog).
+- **Gắn thêm**: **Siêu âm trước / bên trái / bên phải** (HC-SR04, chọn bất kỳ), **Mạch đo pin** (chia áp vào chân analog, để code
+  đọc điện áp pin), **Camera** (bản thử, chưa dùng được với Uno).
+- **Siêu âm: vị trí và hướng**: chỗ gắn và hướng nhìn của từng siêu âm.
+
+Dưới hình là bảng số **tự tính từ kích thước**: tốc độ tối đa, tốc độ quay tại chỗ, bán kính quay khi một bánh đứng yên, đường cong khi
+hai bánh lệch 10 %, phần trọng lượng đè lên bánh chủ động, khoảng cách từ mắt tới trục. Kéo thử một thanh và xem các con số đổi theo.
+
+![Xưởng Cơ khí: hình robot có kích thước, bảng số tự tính, các thanh chỉnh bên phải](assets/huong-dan/06-xuong-co-khi.png)
+
+### Điện
+
+Sơ đồ nối dây: linh kiện bên trái, bo Arduino Uno bên phải.
+
+- **Nối dây**: bấm một cổng linh kiện (chấm bên trái), rồi bấm một chân bo. Chân hợp lệ có viền xanh lá. Hoặc kéo từ cổng sang chân,
+  hoặc chọn chân trong **Bảng dây**.
+- Cổng nào **cần PWM** hay **cần analog** thì chỉ chân phù hợp mới chọn được. Chân có dấu `~` là chân có PWM.
+- Nguồn (5V, GND, VIN) được nối sẵn, chưa cần vẽ.
+- **Tự nối các cổng còn trống** và **Gỡ hết dây**.
+- Đưa chuột vào một linh kiện hay một chân: dây của nó nổi lên, dây khác mờ đi.
+
+**Ba siêu âm**: có thể gắn tới ba cái (trước, trái, phải). Nhiều siêu âm bắn gần cùng lúc sẽ nghe nhầm tiếng vọng của nhau, như
+ngoài đời. Trong code, hãy đo lần lượt, mỗi lần cách nhau 60 ms (xem code mẫu **Đo siêu âm**).
+
+**Bảng dây (dùng để lắp robot thật)**: bảng bên phải liệt kê từng cổng linh kiện và chân bo. In bảng này ra là có danh sách nối dây
+để lắp robot thật giống hệt robot trong mô phỏng.
+
+Cuối trang Xưởng có danh sách kiểm tra: báo **Lỗi** hoặc **Lưu ý** (ví dụ cổng chưa nối dây, hết chân trên bo, bánh tự lựa đặt sai làm xe thật bị lật), hoặc "Robot hợp lệ". Mục **Nâng cao: tệp robot (JSON)**
+cho lưu và mở robot thành tệp `.json`.
+
+![Xưởng Điện: sơ đồ nối dây và Bảng dây dùng để lắp robot thật](assets/huong-dan/07-xuong-dien.png)
+
+---
+
+## Gợi ý bài tập cho lớp
+
+Mỗi bài đều làm được trong một tiết, không cần robot thật.
+
+1. **So code Cơ bản và Nâng cao.** Mở **Sân thử: góc nhọn**. Chạy **Dò line cơ bản (P)**, rồi **Dò line nâng cao**. Bản nào về đích?
+   Bản cơ bản hỏng ở đâu? Đọc code nâng cao, tìm đoạn xử lý góc gấp.
+2. **Đổi mức mô phỏng.** Giữ nguyên sân, code và seed. Chạy ở **Mức 0**, **Mức 1**, **Mức 2**. Ghi lại thời gian, lệch vạch trung bình,
+   số lần mất vạch. Rồi bật / tắt từng yếu tố trong **Chỉnh từng yếu tố thật** để tìm xem yếu tố nào làm code hỏng.
+3. **Một lần chạy chưa đủ.** Ở mức 1, chạy cùng code với 5 seed khác nhau. Bao nhiêu lần về đích? Vì sao nên thử nhiều seed?
+4. **Đổi khoảng cách bánh.** Ở Xưởng Cơ khí, đổi **Khoảng cách hai bánh** từ nhỏ sang lớn. Xem bảng số (quay tại chỗ bao nhiêu °/s)
+   rồi chạy lại. Xe lắc nhiều hơn hay ít hơn? Chỉnh `KP` cho hợp.
+5. **Chỉnh hệ số.** Trong code cơ bản, đổi `BASE` và `KP`. Tốc độ cao hơn có luôn về đích nhanh hơn không?
+6. **Pin yếu.** Chọn **Mức 2**, **Pin lúc bắt đầu** 30 %, **Pin hết nhanh hơn** ×1000. Xe chậm dần thế nào? Gắn **Mạch đo pin** ở
+   Xưởng, đọc điện áp bằng `analogRead` và viết code bù tốc độ.
+7. **Bút dạ và mực đen.** Vẽ một đoạn bằng **Bút dạ**. Mắt người thấy đen, vì sao robot không thấy?
+8. **Sân của lớp.** Giáo viên vẽ một sân, **Lưu sân vào máy**, gửi tệp cho cả lớp. Ai về đích nhanh nhất ở mức 2?
+
+---
+
+## Câu hỏi thường gặp
+
+**Có phải cài gì không?** Không. Mở trang bằng trình duyệt bản mới là dùng được (đã thử trên Chrome và Edge).
+
+**Bài làm có được lưu không?** Có, tự động, trong chính trình duyệt đó trên máy đó. Mở bằng máy khác hoặc trình duyệt khác thì không
+thấy. Muốn mang đi hoặc nộp bài: **Lưu sân vào máy** (tab Sân), **Lưu (.json)** trong mục Nâng cao (tab Xưởng), và chép code ra một
+tệp `.ino`.
+
+**Bấm Chạy mà xe không đi?** Đọc dòng dưới ô Kết quả. "Sân chưa có đường" thì vẽ đường trước. "Lỗi dịch ở dòng …" thì sang tab Code,
+bấm **Kiểm tra code** và sửa dòng đó.
+
+**Vì sao xe chạy lần này về đích, lần sau lại không?** Có thể bạn đã đổi seed hoặc mức mô phỏng. Cùng seed và cùng mọi thứ thì kết
+quả luôn y hệt.
+
+**Code ở đây có nạp được vào Arduino thật không?** Code viết theo đúng cách của Arduino và đúng chân như **Bảng dây**, nên có thể dùng
+làm điểm bắt đầu. Nhưng trang chỉ hỗ trợ một phần ngôn ngữ (xem mục Code), và robot thật cần chỉnh lại hệ số vì linh kiện thật khác
+nhau. Trong code mẫu, `LINE` là mức mắt báo khi thấy vạch đen: hãy kiểm tra mô-đun mắt của bạn.
+
+**Dùng trên điện thoại được không?** Được, giao diện tự xếp lại cho màn hẹp. Vẽ sân và nối dây trên máy tính thì dễ hơn.
+
+**Camera dùng được chưa?** Chưa, mới là bản thử, và chưa dùng được với Uno.
+
+**Làm sao về lại lúc ban đầu?** Sân: **Sân** → **Về sân mẫu**. Code: **Code mẫu**. Robot: **Bắt đầu từ mẫu** → **Xe 5 mắt**.
+
+---
+
+## Gửi góp ý
+
+Mọi góp ý đều quý: chỗ nào khó hiểu, chỗ nào chạy sai, bài tập nào lớp bạn muốn có.
+
+- Gửi lại cho người đã chia sẻ trang này cho bạn, hoặc
+- mở một mục mới ở phần **Issues** của kho mã trên GitHub.
+
+Nếu báo lỗi, gửi kèm giúp: trình duyệt và máy đang dùng, ảnh chụp màn hình, mức mô phỏng và seed (trong **Chi tiết kỹ thuật**), tệp
+sân (**Lưu sân vào máy**) và đoạn code. Có đủ những thứ này là chạy lại được y hệt lần của bạn.

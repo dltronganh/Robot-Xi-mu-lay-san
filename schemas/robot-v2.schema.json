@@ -1,0 +1,80 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "robot-v2",
+ "title": "RobotDoc v2: mô tả một robot (phần cơ khí và phần điện)",
+ "description": "Đơn vị nằm trong tên trường: _mm là milimét, _deg là độ, _g là gam, _v là vôn. Gốc toạ độ của robot là TÂM TRỤC BÁNH (điểm giữa hai bánh chủ động): forward_mm dương là về phía trước, left_mm dương là sang trái. Tệp robot-v1 cũ được tự nâng lên v2 khi mở.",
+ "type": "object",
+ "required": ["format", "board", "body", "wheels", "parts", "wires"],
+ "additionalProperties": false,
+ "properties": {
+  "format": { "const": "robot-v2", "description": "Tên và phiên bản định dạng. Đổi cấu trúc thì tăng số." },
+  "name": { "type": "string", "description": "Tên robot, tuỳ ý, ví dụ \"Xe dò line 5 mắt\"." },
+  "board": { "enum": ["uno"], "description": "Bo mạch điều khiển. Hiện có: uno (Arduino Uno / Nano, ATmega328P). Bo ESP32 có camera sẽ thêm sau." },
+  "body": {
+   "type": "object", "description": "Thân xe, nhìn từ trên xuống là một hình chữ nhật.",
+   "required": ["length_mm", "width_mm", "axle_from_back_mm"],
+   "additionalProperties": false,
+   "properties": {
+    "length_mm": { "type": "number", "exclusiveMinimum": 0, "description": "Chiều dài thân, từ đuôi tới mũi xe." },
+    "width_mm": { "type": "number", "exclusiveMinimum": 0, "description": "Chiều rộng thân." },
+    "axle_from_back_mm": { "type": "number", "minimum": 0, "description": "Trục hai bánh chủ động cách đuôi xe bao nhiêu. Xe quay tại chỗ quanh điểm giữa trục này." },
+    "caster_from_back_mm": { "type": "number", "minimum": 0, "description": "Bánh tự lựa (bánh bi nhỏ, tự xoay theo mọi hướng, đỡ đầu kia của xe) cách đuôi xe bao nhiêu. Dùng để tính phần trọng lượng đè lên hai bánh chủ động (độ bám) ở mức mô phỏng 2 (chọn ở tab Sân). Mặc định: cách mũi 10 mm." },
+    "center_of_mass_from_back_mm": { "type": "number", "minimum": 0, "description": "Trọng tâm cách đuôi xe bao nhiêu. Không ghi thì coi như ở giữa thân." },
+    "mass_g": { "type": "number", "exclusiveMinimum": 0, "description": "Khối lượng cả xe. Chỉ để ghi; mô hình trượt không cần, vì khối lượng tự triệt tiêu (a = μ·g)." }
+   }
+  },
+  "wheels": {
+   "type": "object", "description": "Hai bánh chủ động, mỗi bánh một động cơ (xe vi sai).",
+   "required": ["track_width_mm", "diameter_mm", "motor"],
+   "additionalProperties": false,
+   "properties": {
+    "track_width_mm": { "type": "number", "exclusiveMinimum": 0, "description": "Khoảng cách giữa hai bánh (tâm bánh tới tâm bánh). Lớn thì xe quay chậm hơn, cua rộng hơn: tốc độ quay = (tốc độ bánh phải − tốc độ bánh trái) ÷ khoảng cách." },
+    "diameter_mm": { "type": "number", "exclusiveMinimum": 0, "description": "Đường kính bánh. Lớn thì xe chạy nhanh hơn ở cùng tốc độ động cơ: v = π × đường kính × vòng/phút ÷ 60." },
+    "motor": { "type": "string", "description": "Mã động cơ trong danh mục linh kiện, ví dụ \"tt-1-48\" (motor TT vàng 1:48)." }
+   }
+  },
+  "battery": {
+   "type": "object", "description": "Nguồn pin của động cơ. Ở mức mô phỏng 2 (chọn ở tab Sân), pin yếu dần và sụt áp khi tải. Không ghi mục này thì coi như nguồn cố định 6 V.",
+   "required": ["type"],
+   "if": { "properties": { "type": { "const": "fixed" } } },
+   "then": { "required": ["fixed_voltage_v"] },
+   "additionalProperties": false,
+   "properties": {
+    "type": { "enum": ["4xAA-alkaline", "4xAA-nimh", "2x18650-liion", "fixed"], "description": "Mã bộ pin trong danh mục: \"4xAA-alkaline\", \"4xAA-nimh\", \"2x18650-liion\"; hoặc \"fixed\" là nguồn cố định." },
+    "fixed_voltage_v": { "type": "number", "exclusiveMinimum": 0, "description": "Chỉ dùng khi type là \"fixed\": điện áp không đổi." }
+   }
+  },
+  "parts": {
+   "type": "array", "description": "Các linh kiện gắn trên robot (phần cơ khí: loại và vị trí). Dây nối nằm riêng ở wires.",
+   "items": {
+    "type": "object",
+    "required": ["id", "type", "model"],
+    "additionalProperties": false,
+    "properties": {
+     "id": { "type": "string", "description": "Tên ngắn, không trùng, dùng trong dây nối, ví dụ \"line\", \"sonar\", \"drv\"." },
+     "type": { "enum": ["ir-array", "ultrasonic", "motor-driver", "battery-monitor", "camera"], "description": "Loại: ir-array = thanh mắt dò line; ultrasonic = siêu âm; motor-driver = mạch cầu động cơ; battery-monitor = mạch chia áp đo pin; camera = camera (chưa nối vào Uno)." },
+     "model": { "type": "string", "description": "Mã linh kiện trong danh mục (src/devices/catalog.js), ví dụ \"tcrt5000-lm393\", \"hc-sr04\", \"l298n-like\"." },
+     "forward_mm": { "type": "number", "description": "Vị trí: cách tâm trục bánh về phía trước (âm là phía sau)." },
+     "left_mm": { "type": "number", "description": "Vị trí: lệch sang trái so với đường giữa xe (âm là sang phải)." },
+     "height_mm": { "type": "number", "minimum": 0, "description": "Độ cao mắt cảm biến so với sàn (mắt hồng ngoại nhạy nhất ở vài mm)." },
+     "angle_deg": { "type": "number", "description": "Góc hướng nhìn, 0 là thẳng phía trước, dương là quay sang trái." },
+     "count": { "type": "integer", "minimum": 1, "description": "ir-array: số mắt. Mắt 0 là mắt bên trái nhất." },
+     "spacing_mm": { "type": "number", "exclusiveMinimum": 0, "description": "ir-array: khoảng cách giữa hai mắt cạnh nhau." }
+    }
+   }
+  },
+  "wires": {
+   "type": "array", "description": "Phần điện: mỗi dây nối một cổng linh kiện với một chân bo. Bảng này cũng là sơ đồ để lắp robot thật. Nguồn (5V, GND) coi như nối sẵn.",
+   "items": {
+    "type": "object",
+    "required": ["from", "to"],
+    "additionalProperties": false,
+    "properties": {
+     "from": { "type": "string", "pattern": "^[^.]+\\.[A-Z0-9]+$", "description": "Cổng linh kiện, dạng \"id.CỔNG\": ir-array có OUT0, OUT1…; ultrasonic có TRIG, ECHO; motor-driver có ENA, IN1, IN2, ENB, IN3, IN4; battery-monitor có OUT." },
+     "to": { "type": "string", "description": "Chân bo, theo tên in trên bo: Uno có D0…D13 và A0…A5. Chân có PWM của Uno: D3, D5, D6, D9, D10, D11." },
+     "color": { "type": "string", "description": "Màu dây để vẽ (tuỳ ý)." }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,113 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "run-v1",
+ "title": "RunConfig: cấu hình một lượt chạy",
+ "type": "object",
+ "required": [
+  "format",
+  "seed"
+ ],
+ "properties": {
+  "format": {
+   "const": "run-v1"
+  },
+  "seed": {
+   "type": "integer",
+   "description": "hạt giống mọi nhiễu; cùng seed + cùng tài liệu = cùng kết quả"
+  },
+  "dt_ms": {
+   "type": "number",
+   "default": 1
+  },
+  "environment": {
+   "type": "object",
+   "properties": {
+    "temperature": {
+     "type": "number",
+     "description": "°C, đổi tốc độ âm"
+    }
+   }
+  },
+  "scoring": {
+   "type": "object",
+   "properties": {
+    "timeLimit": {
+     "type": "number"
+    },
+    "offLineDist": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "offLineTime": {
+     "type": "number"
+    },
+    "window": {
+     "type": "number"
+    },
+    "finishTol": {
+     "type": "number"
+    }
+   }
+  },
+  "simulation": {
+   "type": "object",
+   "description": "Mức mô phỏng. Không ghi thì là mức 1.",
+   "additionalProperties": false,
+   "properties": {
+    "level": {
+     "enum": [
+      0,
+      1,
+      2
+     ],
+     "description": "0 = lý tưởng, không nhiễu; 1 = nhiễu tín hiệu cảm biến, linh kiện lệch nhau, ánh sáng môi trường, siêu âm nghe nhầm nhau; 2 = thêm bánh trượt và pin yếu dần."
+    },
+    "models": {
+     "type": "object",
+     "description": "Bật/tắt riêng từng mô hình, đè lên mức đã chọn.",
+     "additionalProperties": false,
+     "properties": {
+      "sensorNoise": {
+       "type": "boolean",
+       "description": "nhiễu tín hiệu cảm biến"
+      },
+      "partSpread": {
+       "type": "boolean",
+       "description": "linh kiện lệch nhau (độ nhạy mắt, tốc độ motor)"
+      },
+      "ambientLight": {
+       "type": "boolean",
+       "description": "ánh sáng môi trường và đèn nhấp nháy 100 Hz"
+      },
+      "sonarCrosstalk": {
+       "type": "boolean",
+       "description": "nhiều cảm biến siêu âm trên một xe nghe nhầm tiếng vọng của nhau khi bắn gần cùng lúc"
+      },
+      "slip": {
+       "type": "boolean",
+       "description": "bánh trượt theo ma sát sàn"
+      },
+      "battery": {
+       "type": "boolean",
+       "description": "pin yếu dần, sụt áp khi tải, sụt áp mạch cầu"
+      }
+     }
+    },
+    "battery_start_pct": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 100,
+     "description": "Pin còn bao nhiêu phần trăm lúc bắt đầu (mặc định 100)."
+    },
+    "battery_drain_x": {
+     "type": "number",
+     "minimum": 1,
+     "maximum": 10000,
+     "description": "Tua nhanh hao pin để học (1 = thật). Chỉ pin hao nhanh hơn; thời gian không đổi."
+    }
+   }
+  }
+ }
+}

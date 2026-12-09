@@ -1,0 +1,225 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
+// Copyright (c) 2026 Robot Xi-mu-lay-san contributors
+// SPDX-License-Identifier: MPL-2.0
+// Canvas 2D renderer for the field (display only; the simulation never reads pixels from here).
+// World: mm, y up. Canvas: px, y down.
+
+const SEL = '#b35c00'; // selection colour (matches --focus in style.css)
+
+export class View {
+  constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.scale = 0.4; this.pad = 8; }
+
+  fit(track) {
+    const c = this.canvas;
+    const dpr = globalThis.devicePixelRatio || 1;
+    const cssW = c.clientWidth || 600;
+    this.scale = (cssW - 2 * this.pad) / track.size.w;
+    const cssH = track.size.h * this.scale + 2 * this.pad;
+    c.style.height = cssH + 'px';
+    c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.h = track.size.h;
+  }
+  px(x, y) { return [this.pad + x * this.scale, this.pad + (this.h - y) * this.scale]; }
+  /** CSS pixel -> world mm */
+  world(px, py) { return [(px - this.pad) / this.scale, this.h - (py - this.pad) / this.scale]; }
+
+  drawTrack(track, { showGaps = true, selected = null, hover = null } = {}) {
+    const g = this.ctx, s = this.scale;
+    g.save();
+    g.fillStyle = '#eef0ec'; g.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    const [x0, y0] = this.px(0, track.size.h);
+    g.fillStyle = track.floor.color || '#fff';
+    g.fillRect(x0, y0, track.size.w * s, track.size.h * s);
+    // light zones
+    const isSel = (kind, i) => selected && selected.kind === kind && selected.i === i;
+    (track.lights || []).forEach((L, i) => {
+      const [cx, cy] = this.px(L.x, L.y);
+      g.fillStyle = 'rgba(255, 196, 0, 0.18)'; g.strokeStyle = 'rgba(200, 140, 0, 0.6)'; g.setLineDash([4, 4]);
+      g.beginPath(); g.arc(cx, cy, L.r * s, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = '#8a6200'; g.beginPath(); g.arc(cx, cy, 4.5, 0, Math.PI * 2); g.fill(); // centre: grab here
+      // label only for the selected or pointed lamp, so overlapping lamps stay readable
+      if (isSel('lamp', i) || (hover && hover.kind === 'lamp' && hover.i === i)) {
+        this.label(`đèn ${L.id || i + 1}${L.flicker ? ' · 100 Hz' : ''}`, cx + 8, cy + 20);
+      }
+    });
+    // route, stroke by stroke; dash phase follows the arc length so the picture matches the sensor image
+    let sAcc = 0;
+    for (const st of track.route.strokes) {
+      const ink = track.inks[st.ink] || { color: '#111' };
+      const pts = st.points;
+      g.lineCap = 'butt'; g.lineJoin = 'round';
+      if (st.style === 'none') {
+        if (showGaps) { g.strokeStyle = '#2f6aad'; g.lineWidth = 2; g.setLineDash([3, 5]); /* 5.6:1 on the white field (WCAG 1.4.11 needs 3:1) */ this.path(pts); g.stroke(); }
+      } else {
+        g.strokeStyle = ink.color; g.lineWidth = Math.max(1, st.width * s);
+        if (st.style === 'dashed') { g.setLineDash([st.dash * s, st.gap * s]); g.lineDashOffset = (sAcc % (st.dash + st.gap)) * s; }
+        else g.setLineDash([]);
+        this.path(pts); g.stroke();
+      }
+      g.setLineDash([]);
+      for (let i = 1; i < pts.length; i++) sAcc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    }
+    // obstacles
+    for (const ob of track.obstacles || []) {
+      g.fillStyle = ob.material === 'soft' ? '#c9b8a6' : '#7d8590'; g.strokeStyle = '#3d434b'; g.lineWidth = 1;
+      this.path(ob.points); g.closePath(); g.fill(); g.stroke();
+    }
+    // selection: outline plus a small delete button (x) at the top right
+    if (selected) {
+      const item = (selected.kind === 'lamp' ? track.lights : track.obstacles)?.[selected.i];
+      if (item) {
+        g.strokeStyle = SEL; g.lineWidth = 2.5; g.setLineDash([6, 4]);
+        if (selected.kind === 'lamp') { const [cx, cy] = this.px(item.x, item.y); g.beginPath(); g.arc(cx, cy, Math.max(10, item.r * s), 0, Math.PI * 2); g.stroke(); }
+        else { this.path(item.points); g.closePath(); g.stroke(); }
+        g.setLineDash([]);
+        const [hx, hy] = this.deleteHandle(selected.kind, item);
+        g.fillStyle = '#b3261e'; g.beginPath(); g.arc(hx, hy, 10, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath();
+        g.moveTo(hx - 4, hy - 4); g.lineTo(hx + 4, hy + 4); g.moveTo(hx + 4, hy - 4); g.lineTo(hx - 4, hy + 4); g.stroke();
+      }
+    }
+    // start
+    if (track.start) {
+      const [sx, sy] = this.px(track.start.x, track.start.y);
+      const a = -(track.start.theta || 0) * Math.PI / 180;
+      g.strokeStyle = '#1b7f3b'; g.fillStyle = '#1b7f3b'; g.lineWidth = 2;
+      g.beginPath(); g.arc(sx, sy, 5, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 18 * Math.cos(a), sy + 18 * Math.sin(a)); g.stroke();
+    }
+    // route end
+    const last = track.route.strokes.at(-1)?.points.at(-1);
+    if (last) { const [ex, ey] = this.px(last[0], last[1]); g.fillStyle = '#b3261e'; g.fillRect(ex - 5, ey - 5, 10, 10); }
+    g.restore();
+  }
+
+  /** Small text with a light box behind it, readable on any floor. */
+  label(text, x, y) {
+    const g = this.ctx;
+    g.font = '12px system-ui';
+    const w = g.measureText(text).width;
+    g.fillStyle = 'rgba(255, 255, 255, 0.9)'; g.fillRect(x - 3, y - 12, w + 6, 16);
+    g.fillStyle = '#5c4300'; g.fillText(text, x, y);
+  }
+
+  /** Canvas position of the delete button of a selected lamp (near its centre) or obstacle (top right corner). */
+  deleteHandle(kind, item) {
+    if (kind === 'lamp') { const [cx, cy] = this.px(item.x, item.y); return [cx + 18, cy - 18]; }
+    const xs = item.points.map(p => p[0]), ys = item.points.map(p => p[1]);
+    const [x, y] = this.px(Math.max(...xs), Math.max(...ys));
+    return [x + 4, y - 4];
+  }
+
+  /** Front of the robot body in mm from the axle centre. */
+  static front(robot) { return robot.body.length_mm - robot.body.axle_from_back_mm; }
+
+  /** Canvas position of the round handle in front of the robot's nose, used to turn it. */
+  rotateHandle(robot, pose) {
+    const [cx, cy] = this.px(pose.x, pose.y);
+    const d = View.front(robot) * this.scale + 22;
+    return [cx + d * Math.cos(-pose.theta), cy + d * Math.sin(-pose.theta)];
+  }
+
+  /** True when the world point (mm) lies on the robot body at this pose. */
+  robotHit(robot, pose, x, y) {
+    const dx = x - pose.x, dy = y - pose.y, c = Math.cos(pose.theta), sn = Math.sin(pose.theta);
+    const f = dx * c + dy * sn, l = -dx * sn + dy * c, B = robot.body;
+    const pad = 8 / this.scale; // a few pixels of slack for fingers
+    return f >= -B.axle_from_back_mm - pad && f <= View.front(robot) + pad && Math.abs(l) <= B.width_mm / 2 + pad;
+  }
+
+  /** Body and wheels at a pose (canvas transform), shared by the live robot and the placed robot. */
+  body(robot, x, y, theta, fill, strokeW = 1.5) {
+    const g = this.ctx, s = this.scale, B = robot.body, W0 = robot.wheels;
+    const [cx, cy] = this.px(x, y);
+    g.save();
+    g.translate(cx, cy); g.rotate(-theta);
+    const L = B.length_mm * s, W = B.width_mm * s, back = B.axle_from_back_mm * s;
+    g.fillStyle = fill; g.strokeStyle = '#1d4f91'; g.lineWidth = strokeW;
+    g.fillRect(-back, -W / 2, L, W); g.strokeRect(-back, -W / 2, L, W);
+    const tw = W0.track_width_mm * s, wd = W0.diameter_mm * s;
+    g.fillStyle = '#222';
+    g.fillRect(-wd / 2, -tw / 2 - 4, wd, 6); g.fillRect(-wd / 2, tw / 2 - 2, wd, 6);
+    g.fillStyle = '#e67800'; g.beginPath(); g.arc(0, 0, 2.5, 0, Math.PI * 2); g.fill(); // axle centre
+    g.restore();
+  }
+
+  /** The robot at its start pose before a run (real size from the workshop), with a turn handle while placing. */
+  drawRobotAt(robot, pose, { handle = false } = {}) {
+    const g = this.ctx, { x, y, theta } = pose, c = Math.cos(theta), sn = Math.sin(theta);
+    this.body(robot, x, y, theta, handle ? 'rgba(40, 90, 160, 0.45)' : 'rgba(40, 90, 160, 0.3)', handle ? 2.5 : 1.5);
+    for (const p of robot.parts) {
+      if (p.type !== 'ir-array') continue;
+      for (let i = 0; i < p.count; i++) {
+        const f = p.forward_mm ?? 0, l = (p.left_mm ?? 0) + ((p.count - 1) / 2 - i) * p.spacing_mm;
+        const [ex, ey] = this.px(x + f * c - l * sn, y + f * sn + l * c);
+        g.fillStyle = '#e53935'; g.beginPath(); g.arc(ex, ey, 2.5, 0, Math.PI * 2); g.fill();
+      }
+    }
+    // heading arrow
+    const [cx, cy] = this.px(x, y);
+    const nose = View.front(robot) * this.scale;
+    const ax = cx + nose * Math.cos(-theta), ay = cy + nose * Math.sin(-theta);
+    g.strokeStyle = '#1b7f3b'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(ax, ay); g.stroke();
+    if (handle) {
+      const [hx, hy] = this.rotateHandle(robot, pose);
+      g.strokeStyle = SEL; g.lineWidth = 1.5; g.setLineDash([3, 3]);
+      g.beginPath(); g.moveTo(ax, ay); g.lineTo(hx, hy); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#fff'; g.strokeStyle = SEL; g.lineWidth = 2.5;
+      g.beginPath(); g.arc(hx, hy, 8, 0, Math.PI * 2); g.fill(); g.stroke();
+      const deg = Math.round(theta * 180 / Math.PI);
+      this.label(`${deg}°`, hx + 12, hy + 4);
+    }
+  }
+
+  path(pts) {
+    const g = this.ctx;
+    g.beginPath();
+    pts.forEach((p, i) => { const [x, y] = this.px(p[0], p[1]); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+  }
+
+  drawRobot(robot, frame) {
+    if (!frame) return;
+    const g = this.ctx, s = this.scale;
+    const { x, y, theta } = frame.pose;
+    const [cx, cy] = this.px(x, y);
+    // turning centre (instantaneous centre of rotation): on the axle line, R = v / omega to the left
+    if (frame.w && Math.abs(frame.w) > 0.05 && Math.abs(frame.v / frame.w) < 1500) {
+      const R = frame.v / frame.w;
+      const [ix, iy] = this.px(x - Math.sin(theta) * R, y + Math.cos(theta) * R);
+      g.save(); g.strokeStyle = 'rgba(230, 120, 0, 0.55)'; g.setLineDash([3, 4]); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(ix, iy); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#e67800'; g.beginPath(); g.arc(ix, iy, 3.5, 0, Math.PI * 2); g.fill();
+      g.font = '11px system-ui'; g.fillText(`tâm quay R ${Math.abs(R).toFixed(0)} mm`, ix + 6, iy - 4); g.restore();
+    }
+    this.body(robot, x, y, theta, frame.slipping ? 'rgba(200, 60, 40, 0.35)' : 'rgba(40, 90, 160, 0.35)');
+    // eyes (world positions from the frame)
+    for (const e of frame.eyes) {
+      const [ex, ey] = this.px(e.x, e.y);
+      g.fillStyle = e.signal < 0.45 ? '#e53935' : '#43a047';
+      g.beginPath(); g.arc(ex, ey, 3, 0, Math.PI * 2); g.fill();
+    }
+    // sonar beams: one 15° cone per ultrasonic sensor, at its place and heading; dashed when it heard
+    // another sensor's echo
+    robot.parts.filter(c => c.type === 'ultrasonic').forEach((sonar, k) => {
+      const d = frame.sonars[k];
+      const sf = sonar.forward_mm ?? 0, sl = sonar.left_mm ?? 0, yaw = (sonar.angle_deg ?? 0) * Math.PI / 180;
+      const [sxw, syw] = [x + Math.cos(theta) * sf - Math.sin(theta) * sl, y + Math.sin(theta) * sf + Math.cos(theta) * sl];
+      const reach = d ?? 400;
+      const [ax, ay] = this.px(sxw, syw);
+      g.strokeStyle = d ? 'rgba(156, 39, 176, 0.7)' : 'rgba(156, 39, 176, 0.25)'; g.lineWidth = 1;
+      if (frame.sonarCross?.[k]) g.setLineDash([4, 3]);
+      for (const da of [-7.5, 7.5]) {
+        const a = theta + yaw + da * Math.PI / 180;
+        const [bx, by] = this.px(sxw + Math.cos(a) * reach, syw + Math.sin(a) * reach);
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+      }
+      g.setLineDash([]);
+    });
+  }
+}

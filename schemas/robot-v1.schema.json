@@ -1,0 +1,21 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "robot-v1",
+ "title": "RobotDoc: robot (mm, độ; khung robot: x về phía trước, y sang trái, gốc ở tâm trục bánh)",
+ "type": "object",
+ "required": ["format", "board", "chassis", "drive", "components"],
+ "properties": {
+  "format": { "const": "robot-v1" },
+  "name": { "type": "string" },
+  "board": { "enum": ["uno"] },
+  "chassis": { "type": "object", "required": ["length", "width"], "properties": { "shape": { "enum": ["rect"] }, "length": { "type": "number" }, "width": { "type": "number" }, "mass": { "type": "number", "description": "g; chưa dùng ở mô hình 2D động học" } } },
+  "drive": { "type": "object", "required": ["type", "trackWidth", "wheelDiameter", "motor", "battery"], "properties": { "type": { "const": "diff" }, "trackWidth": { "type": "number" }, "wheelDiameter": { "type": "number" }, "motor": { "type": "string", "description": "mã trong danh mục linh kiện" }, "battery": { "type": "number", "description": "V" } } },
+  "components": { "type": "array", "items": { "type": "object", "required": ["id", "type", "model"], "properties": {
+   "id": { "type": "string" },
+   "type": { "enum": ["ir-array", "ultrasonic", "camera", "motor-driver"] },
+   "model": { "type": "string", "description": "mã trong danh mục linh kiện (src/devices/catalog.js)" },
+   "x": { "type": "number" }, "y": { "type": "number" }, "angle": { "type": "number" }, "height": { "type": "number" },
+   "count": { "type": "integer", "minimum": 1 }, "pitch": { "type": "number" },
+   "pins": { "description": "ir-array: mảng tên chân (mắt 0 = trái nhất); khác: {tên cổng: chân}, chân dạng D0..D13, A0..A5", "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "object", "additionalProperties": { "type": "string" } }] } } } }
+ }
+}

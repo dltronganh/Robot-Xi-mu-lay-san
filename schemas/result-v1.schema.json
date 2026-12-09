@@ -1,0 +1,21 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "result-v1",
+ "title": "RunResult: kết quả chấm",
+ "type": "object",
+ "required": ["format", "completed", "completionPct", "time_s", "reason", "seed", "inputs", "traceHash", "coreVersion"],
+ "properties": {
+  "format": { "const": "result-v1" },
+  "completed": { "type": "boolean" },
+  "completionPct": { "type": "number", "minimum": 0, "maximum": 100 },
+  "time_s": { "type": ["number", "null"], "description": "thời gian mô phỏng tới đích; null nếu không về" },
+  "reason": { "enum": ["finished", "off-line", "out-of-field", "timeout", "runtime-error", "compile-error", "running"] },
+  "error": { "type": ["object", "null"] },
+  "metrics": { "type": "object" },
+  "seed": { "type": "integer" },
+  "inputs": { "type": "object", "description": "mã băm FNV-1a của bốn tài liệu đầu vào", "properties": { "track": { "type": "string" }, "robot": { "type": "string" }, "program": { "type": "string" }, "run": { "type": "string" } } },
+  "traceHash": { "type": "string", "description": "mã băm toàn bộ vết chạy; chấm lại ra khác là có lệch" },
+  "coreVersion": { "type": "string" },
+  "warnings": { "type": "array", "items": { "type": "string" } }
+ }
+}

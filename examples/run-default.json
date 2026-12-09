@@ -1,0 +1,1 @@
+{ "format": "run-v1", "seed": 42, "dt_ms": 1, "environment": { "temperature": 30 }, "simulation": { "level": 1 }, "scoring": { "timeLimit": 60 } }

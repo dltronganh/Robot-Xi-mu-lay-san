@@ -1,0 +1,96 @@
+/*
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. If a copy of the MPL was not distributed with this
+ file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+ Copyright (c) 2026 Robot Xi-mu-lay-san contributors
+ SPDX-License-Identifier: MPL-2.0
+
+ UI layer: our own names mapped onto Open Props tokens (src/ui/vendor/open-props), font Be Vietnam Pro,
+ base look of controls. Parts use only these names (--ink, --muted, --line, --accent, ...), never raw colours, so the
+ theme can change here alone. Contrast of each pair measured (WCAG 2.2: text >= 4.5:1, control borders >= 3:1):
+ light  ink/panel 15.4, muted/panel 8.2, line/panel 3.3, white on accent 6.1, good 5.0, bad 5.5, focus 4.7
+ dark   ink/panel 15.9, muted/panel 8.5, line/panel 5.3, on-accent/accent 10.4, good 12.0, bad 9.6, focus 11.0
+*/
+:root {
+  color-scheme: light;
+  --font: 'Be Vietnam Pro', var(--font-system-ui);
+  --mono: ui-monospace, Consolas, monospace;
+  --bg: var(--gray-1); --panel: #ffffff; --panel-2: var(--gray-0);
+  --ink: var(--gray-9); --muted: var(--gray-7);
+  --line: var(--gray-6);          /* control borders */
+  --line-soft: var(--gray-3);     /* decoration only */
+  --accent: var(--blue-9); --on-accent: #ffffff; --sel: var(--blue-0);
+  --good: #1b7f3b; --bad: var(--red-9); --warn: #8a5a00; --bad-bg: #fdecea;
+  --focus: #b35c00;
+  --radius: var(--radius-3); --radius-s: var(--radius-2);
+  --sticky-top: 8px;
+  /* drawings stay on light paper in both themes (they mimic a printed field and a real board) */
+  --board: #0f6b8a; --board-ink: #ffffff; --board-ink-dim: #d6eef6; --wire-bg: #fafbf8;
+  --eye-bar: #8fb3de;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: var(--gray-11); --panel: var(--gray-10); --panel-2: var(--gray-9);
+    --ink: var(--gray-1); --muted: var(--gray-5); --line: var(--gray-6); --line-soft: var(--gray-8);
+    --accent: var(--blue-3); --on-accent: var(--gray-12); --sel: #1c2b3a;
+    --good: var(--green-3); --bad: var(--red-3); --warn: var(--orange-3); --bad-bg: #3a1d1d;
+    --focus: var(--orange-3); --eye-bar: #3d6a9e;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: var(--gray-11); --panel: var(--gray-10); --panel-2: var(--gray-9);
+  --ink: var(--gray-1); --muted: var(--gray-5); --line: var(--gray-6); --line-soft: var(--gray-8);
+  --accent: var(--blue-3); --on-accent: var(--gray-12); --sel: #1c2b3a;
+  --good: var(--green-3); --bad: var(--red-3); --warn: var(--orange-3); --bad-bg: #3a1d1d;
+  --focus: var(--orange-3); --eye-bar: #3d6a9e;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); min-height: 100svh; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* icons (Lucide sprite, see src/ui/icons.js) */
+svg.ico { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; }
+svg.ico.flip { transform: scaleX(-1); }
+
+/* header and tabs */
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; background: var(--panel);
+  border-bottom: 1px solid var(--line-soft); }
+h1 { font-size: 17px; font-weight: 600; margin: 0; } h1 span { color: var(--muted); font-weight: 400; }
+nav[role="tablist"] { display: flex; gap: 2px; background: var(--panel-2); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 3px; }
+[role="tab"] { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--muted);
+  padding: 0 14px; border-radius: var(--radius-s); font: inherit; cursor: pointer; min-height: 38px; }
+[role="tab"]:hover { color: var(--ink); }
+[role="tab"][aria-selected="true"] { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-2); }
+.header-spacer { flex: 1; }
+
+/* controls */
+button, select, input, textarea { font: inherit; color: inherit; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--ink); border-radius: var(--radius-s); padding: 4px 12px; cursor: pointer; min-height: 36px; }
+button:hover { background: var(--panel-2); border-color: var(--ink); }
+button.on, button[aria-pressed="true"] { background: var(--sel); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+button.primary:hover { filter: brightness(1.08); }
+button.icon-only { padding: 0; min-width: 36px; }
+button.mini { min-height: 30px; padding: 2px 8px; font-size: 13px; }
+button.danger { color: var(--bad); border-color: var(--bad); }
+button.danger:hover { background: var(--bad-bg); }
+button:disabled { opacity: .5; cursor: default; }
+/* The button itself is always the click target, even if its icon or label is redrawn mid-press */
+button > svg, button > span { pointer-events: none; }
+select, input[type="number"], textarea { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-s); }
+select { min-height: 32px; padding: 2px 6px; }
+input[type="number"] { min-height: 32px; padding: 2px 6px; }
+input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { button, [role="tab"] { transition: background-color .12s, border-color .12s; } }
+@media (max-width: 520px) {
+  /* phone: title and the theme button on the first line, the three tabs under them */
+  header h1 { flex: 1; }
+  nav[role="tablist"] { order: 3; width: 100%; }
+  nav[role="tablist"] [role="tab"] { flex: 1; padding: 0 6px; }
+}
