@@ -33,7 +33,8 @@ import { upgradeRobot, geometry, pinOf, checkRobot } from '../doc/robot.js';
 import { upgradeTrack } from '../doc/track.js';
 
 // 0.2.0: robot-v2 (geometry and wires), simulation levels, slip and battery modules, body-centred collision circle.
-export const CORE_VERSION = '0.4.0';
+// 0.5.0: collision with the robot's real turned outline (body rectangle + wheels); a blocked step keeps its heading.
+export const CORE_VERSION = '0.5.0';
 const DEG = PI / 180;
 const TRACE_EVERY = 20;
 

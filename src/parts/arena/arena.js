@@ -11,12 +11,13 @@ import { state, set, clone, onChange, exportDoc, importDoc } from '../../app/sta
 import { SimClient } from '../../app/sim-client.js';
 import { View } from './render.js';
 import { LEVELS, MODELS, resolveFidelity } from '../../core/fidelity.js';
+import { DEFAULT_SCORING } from '../../core/scorer.js';
 import { CATALOG } from '../../devices/catalog.js';
-import { rangeField, bindRange, ICONS, menuButton, linePic, rovingToolbar } from '../../app/ui.js';
+import { rangeField, bindRange, ICONS, menuButton, linePic, weightPic, rovingToolbar } from '../../app/ui.js';
 import { History } from '../../app/history.js';
 import { LAMP_KIND_LIST, newLamp } from '../../doc/track.js';
 import { eraseSegment, erasePiece, segStarts, segEnd, vertices, moveVertex, bulgeThrough, arcMiddle, setBulge, patchShape, boxHandles, dragBox } from '../../doc/track-edit.js';
-import { lampLevel, LAMP_KINDS, flattenTrack, flattenPiece, LineIndex, pieceEnd, arcGeometry } from '../../core/track.js';
+import { lampLevel, LAMP_KINDS, flattenTrack, flattenPiece, LineIndex, pieceEnd, arcGeometry, gridCell } from '../../core/track.js';
 import { luxText, forgetLines, cubicMinRadius } from './render.js';
 import { snapPoint, typedPoint, tangentArc } from './snap.js';
 import { icon } from '../../ui/icons.js';
@@ -35,16 +36,19 @@ const DRAW_MODES = [
   { mode: 'arc', icon: 'route', text: 'Nối cong', title: 'Cung tròn nối tiếp: mỗi lần bấm là một cung tiếp tuyến với đoạn trước (không gãy góc)' },
   { mode: 'curve', icon: 'spline', text: 'Cong', title: 'Đường cong: bấm điểm uốn, rồi bấm điểm cuối' },
   { mode: 'circle', icon: 'circle', text: 'Tròn', title: 'Vòng tròn: bấm tâm, rồi bấm để chốt bán kính' },
-  { mode: 'grid', icon: 'grid-3x3', text: 'Lưới', title: 'Lưới vạch (bàn cờ): bấm góc, bấm để chốt bề ngang và hướng, bấm để chốt bề sâu' },
+  { mode: 'grid', icon: 'grid-3x3', text: 'Lưới', title: 'Lưới vạch (bàn cờ): bấm góc, bấm để chốt chiều dài và hướng, bấm để chốt chiều rộng' },
 ];
 // Snap kinds, each one on or off (kept in this browser)
 const SNAPS = [
   { key: 'end', text: 'Đầu mút', title: 'Bắt vào đầu và cuối các vạch đã vẽ (để nối liền, khép vòng)' },
   { key: 'angle', text: 'Góc 15°', title: 'Góc quay mỗi 15°, đo từ đoạn trước' },
   { key: 'length', text: 'Độ dài 10 mm', title: 'Độ dài đoạn thẳng tròn 10 mm' },
-  { key: 'grid', text: 'Lưới', title: 'Bắt vào lưới ẩn (cỡ ô chọn ngay bên cạnh)' },
+  { key: 'grid', text: 'Ô', title: 'Bắt vào ô của lưới ẩn (cỡ ô chọn ngay bên cạnh; lưới ẩn không vẽ lên sân)' },
 ];
 const SNAP_KEY = 'mo-phong-robot:snaps';
+// Line thickness choices (mm), shown as drawn lines like an office program's line weight list. 19 mm = 3/4 inch tape.
+const WEIGHTS = [10, 15, 19, 20, 25, 30, 40].map(w => ({ value: w, text: `${w} mm`, pic: weightPic(w) }));
+const weightItem = w => ({ value: w, text: `${w} mm`, pic: weightPic(w) });
 // Inks a track may need (copied into the track when first used). White on a black floor is the Robotrace style.
 const INK_LIBRARY = {
   black: { ir: 0.05, color: '#111111', note: 'mực vẽ đen 4-6 % ([CB] §1.2)' },
@@ -56,7 +60,7 @@ const FLOORS = {
   white: { ir: 0.95, color: '#ffffff' },
   black: { ir: 0.05, color: '#111111' }, // black mat: infrared reflectance assumed like black ink
 };
-const KIND_TEXT = { end: 'đầu mút', angle: 'góc 15°', grid: 'lưới', length: 'độ dài', free: 'tự do', typed: 'số gõ vào' }; // snap grid choices, mm (0 = off)
+const KIND_TEXT = { end: 'đầu mút', angle: 'góc 15°', grid: 'ô ẩn', length: 'độ dài', free: 'tự do', typed: 'số gõ vào' }; // snap grid choices, mm (0 = off)
 const TEST_TRACKS = [['goc-vuong', 'góc vuông'], ['goc-nhon', 'góc nhọn'], ['net-dut', 'nét đứt và khe'], ['san-anh-ve', 'góc gấp, xe đặt lệch 30°']];
 
 /** "Đèn 2", "Vật cản 3": the number at the end of the id (the id itself, e.g. "lamp2", stays in the file). */
@@ -69,6 +73,19 @@ const REASONS = {
   finished: 'Chạm đích', 'off-line': 'Rời vạch quá lâu', 'out-of-field': 'Ra khỏi sân', timeout: 'Hết giờ',
   'runtime-error': 'Lỗi khi chạy code', 'compile-error': 'Lỗi dịch code', running: 'Đang chạy',
 };
+
+/** Simulated time like a stopwatch: "12.34 s" under a minute, "2:05.34" from one minute on. */
+export function clock(t, dec = 2) {
+  if (t < 60) return t.toFixed(dec) + ' s';
+  const m = Math.floor(t / 60), s = (t - m * 60).toFixed(dec);
+  return `${m}:${s.padStart(dec ? dec + 3 : 2, '0')}`;
+}
+/** A time limit in words: "3 phút", "1 phút 30 giây", "45 giây", or "Không giới hạn" (null). */
+export function limitText(v) {
+  if (v == null || !(v > 0)) return 'Không giới hạn';
+  const m = Math.floor(v / 60), s = Math.round(v - m * 60);
+  return m && s ? `${m} phút ${s} giây` : m ? `${m} phút` : `${s} giây`;
+}
 
 export function mountArena(root) {
   root.innerHTML = `
@@ -106,21 +123,25 @@ export function mountArena(root) {
           </span></span>
         <span class="opt-sep" aria-hidden="true"></span>
         <span class="tgroup"><span class="lbl" id="ar-style-l">Kiểu vạch</span><span data-slot="style"></span></span>
-        <label data-o="cellrow" hidden>Cỡ ô <input data-k="cell" type="number" min="50" max="1000" step="10" value="300"> mm</label>
+        <span class="tgroup cell-size" data-o="cellrow" role="group" aria-labelledby="ar-cell-l" hidden><span class="lbl" id="ar-cell-l">Ô lưới</span>
+          <label>Dài <input data-k="cellu" type="number" min="50" max="1000" step="1" value="200" inputmode="numeric"></label>
+          <button type="button" class="mini cell-lock" data-act="celllock" aria-pressed="true"></button>
+          <label>Rộng <input data-k="cellv" type="number" min="50" max="1000" step="1" value="200" inputmode="numeric"> mm</label>
+        </span>
         <label>Màu vạch <select data-k="ink" title="Mực đen: mắt hồng ngoại thấy rõ (dội lại 5 %). Bút dạ: mắt người thấy đen nhưng mắt hồng ngoại gần như không thấy (76 %). Mực trắng: cho nền đen."><option value="black">Mực đen</option><option value="stabilo">Bút dạ</option><option value="white">Mực trắng</option></select></label>
         <span class="ink-warn" data-o="inkwarn" role="status" hidden></span>
-        <label>Bề rộng <input data-k="width" type="number" min="10" max="40" step="1" value="20"> mm</label>
+        <span class="tgroup"><span class="lbl" id="ar-weight-l">Độ dày</span><span data-slot="weight"></span></span>
         <span class="tgroup chain-acts" data-o="chainacts" hidden>
           <button type="button" class="mini" data-act="backpt" title="Bỏ điểm vừa đặt (chuột phải, Backspace)">${icon('undo-dot')}Lùi điểm</button>
           <button type="button" class="mini primary" data-act="donechain" title="Kết thúc nét (Enter, Esc, bấm đúp, bấm lại điểm cuối)">${icon('check')}Xong nét</button>
         </span>
       </div>
       <div class="toolbar small opts" data-ctx="edit" hidden>
-        <span data-o="esinfo">Kéo tay nắm để sửa. Bấm lên một đoạn để đổi kiểu, màu, bề rộng của đoạn đó.</span>
+        <span data-o="esinfo">Kéo tay nắm để sửa. Bấm lên một đoạn để đổi kiểu, màu, độ dày của đoạn đó.</span>
         <span class="tgroup es-props" data-o="esprops" hidden>
           <label>Kiểu <select data-k="es-style"><option value="solid">Liền</option><option value="dashed">Đứt</option><option value="none">Bỏ trống (khe)</option></select></label>
           <label>Màu <select data-k="es-ink"><option value="black">Mực đen</option><option value="stabilo">Bút dạ</option><option value="white">Mực trắng</option></select></label>
-          <label>Rộng <input data-k="es-width" type="number" min="10" max="40" step="1"> mm</label>
+          <span class="tgroup"><span class="lbl" id="ar-esweight-l">Độ dày</span><span data-slot="es-weight"></span></span>
           <button type="button" class="mini danger" data-act="es-del">${icon('trash-2')}Xoá đoạn này</button>
         </span>
       </div>
@@ -134,7 +155,7 @@ export function mountArena(root) {
       <div class="toolbar small opts" data-ctx="erase" hidden>
         <span class="seg erase-modes" role="group" aria-label="Tẩy xoá">
           <button type="button" class="mini" data-erase="seg" aria-pressed="true">Xoá một đoạn</button>
-          <button type="button" class="mini" data-erase="piece" aria-pressed="false" title="Như Shift + bấm">Xoá cả vạch</button>
+          <button type="button" class="mini" data-erase="piece" aria-pressed="false" title="Bấm lên vạch là xoá cả vạch (cả mảnh)">Xoá cả vạch</button>
         </span>
       </div>
       <div class="toolbar small opts" data-ctx="finish" hidden>
@@ -190,6 +211,15 @@ export function mountArena(root) {
         <div class="row">
           <label>Tốc độ <select data-k="speed"><option value="1">×1</option><option value="4">×4</option><option value="max">nhanh nhất</option></select></label>
           <label>Số ngẫu nhiên (seed) <input data-k="seed" type="number" step="1" title="Cùng số = chạy lại y hệt (cùng nhiễu, cùng kết quả)"></label>
+        </div>
+        <div class="row limit-row">
+          <span>Giới hạn thời gian: <b data-o="limit">3 phút</b></span>
+          <button type="button" class="mini" data-act="limitedit" aria-expanded="false" aria-controls="ar-limit">Đổi</button>
+        </div>
+        <div class="row limit-box" id="ar-limit" role="group" aria-label="Giới hạn thời gian một lượt chạy" hidden>
+          <label>Phút <input data-k="lmin" type="number" min="0" max="600" step="1" inputmode="numeric"></label>
+          <label>Giây <input data-k="lsec" type="number" min="0" max="59" step="1" inputmode="numeric"></label>
+          <label class="inline-check"><input type="checkbox" data-k="lnone"> Không giới hạn</label>
         </div>
       </section>
       <section class="result" aria-live="polite">
@@ -307,7 +337,7 @@ export function mountArena(root) {
   }
   function showLive() {
     if (!frame) return;
-    out('time').textContent = frame.t.toFixed(2) + ' s';
+    out('time').textContent = clock(frame.t);
     out('eyes').innerHTML = frame.eyes.map((e, i) =>
       `<div class="eye" title="mắt ${i}"><div class="bar" style="height:${Math.min(100, e.signal * 100).toFixed(0)}%"></div><span>${e.value > 0.5 && e.value <= 1 ? 1 : e.value <= 0.5 ? 0 : e.value.toFixed(1) + 'V'}</span></div>`).join('');
     // one reading per ultrasonic sensor; "nghe nhầm" when it took another sensor's echo (crosstalk)
@@ -331,13 +361,21 @@ export function mountArena(root) {
       cc.putImageData(img, 0, 0);
     }
   }
+  /** The bracket after the reason: how long it ran (or the limit it reached) and since when the robot stood still. */
+  function whyMore(r) {
+    const bits = [];
+    if (r.reason === 'timeout') bits.push(`đủ ${limitText(Math.round(r.metrics.simTime_s))}`);
+    if (!r.completed && r.metrics.stillSince_s != null) bits.push(`xe đứng yên từ giây ${r.metrics.stillSince_s.toFixed(1)}`);
+    const after = r.reason !== 'timeout' && r.time_s == null ? ` sau ${clock(r.metrics.simTime_s, 1)}` : '';
+    return after + (bits.length ? ` (${bits.join('; ')})` : '');
+  }
   function showResult(r) {
     showLive();
     // only completed / not completed (the % of the route is not shown); no finish line: a trial run, neither
     out('done').textContent = !r.hasFinish ? 'Chạy thử' : r.completed ? 'Có' : 'Không';
     out('done').className = 'v ' + (!r.hasFinish ? '' : r.completed ? 'good' : 'bad');
-    out('time').textContent = r.time_s != null ? r.time_s.toFixed(3) + ' s' : '–';
-    out('reason').textContent = (r.hasFinish ? '' : 'Sân chưa có đích, không tính hoàn thành. Dừng vì: ') + `${REASONS[r.reason] || r.reason}${r.time_s == null ? ` sau ${r.metrics.simTime_s.toFixed(1)} s` : ''}${!r.completed && r.metrics.stillSince_s != null ? ` (xe đứng yên từ giây ${r.metrics.stillSince_s.toFixed(1)})` : ''}${r.error ? `: ${r.error.message} (dòng ${r.error.line})` : ''}. `
+    out('time').textContent = r.time_s != null ? clock(r.time_s, 3) : '–';
+    out('reason').textContent = (r.hasFinish ? '' : 'Sân chưa có đích, không tính hoàn thành. Dừng vì: ') + `${REASONS[r.reason] || r.reason}${whyMore(r)}${r.error ? `: ${r.error.message} (dòng ${r.error.line})` : ''}. `
       + (r.models.battery ? `Pin ${r.battery.start_pct} % → ${r.battery.end_pct.toFixed(2)} % (${r.battery.end_volts} V) · ` : '')
       + `Lệch vạch trung bình ${r.metrics.meanOffset_mm} mm · mất vạch ${r.metrics.lineLost} lần`
       + (r.warnings.length ? ` · Cảnh báo: ${r.warnings.join('; ')}` : '');
@@ -495,14 +533,20 @@ export function mountArena(root) {
     none: ' Đoạn bỏ trống không kẻ vạch: xe phải tự đi qua.',
   };
   const HINTS = {
-    start: ['Kéo thân xe để dời, kéo chấm tròn ở mũi xe để xoay.', 'Xoay bắt góc mỗi 15°, giữ Shift để xoay tự do. Bấm chỗ khác trên sân để đưa xe tới đó. Bàn phím: mũi tên dời, Q / E xoay.'],
-    obstacle: ['Kéo ở chỗ trống để thêm vật cản; kéo vật cản để dời. Rê gần cạnh: kéo ô vuông, hình thoi để đổi cỡ, chấm tròn để xoay.', 'Xoay bắt mỗi 15°, giữ Shift để xoay tự do. Cỡ bắt theo lưới. Xoá: bấm × cạnh vật đang chọn hoặc phím Delete.'],
+    start: ['Kéo thân xe để dời, kéo chấm tròn ở mũi xe để xoay.', 'Xoay bắt góc mỗi 15°; giữ Shift: tự do, không bắt. Bấm chỗ khác trên sân để đưa xe tới đó. Bàn phím: mũi tên dời 10 mm, Q / E xoay 15° (thêm Shift: 1 mm, 1°).'],
+    obstacle: ['Kéo ở chỗ trống để thêm vật cản; kéo vật cản để dời. Rê gần cạnh: kéo ô vuông, hình thoi để đổi cỡ, chấm tròn để xoay.', 'Xoay bắt mỗi 15°, cỡ bắt theo ô; giữ Shift: tự do, không bắt. Xoá: bấm × cạnh vật đang chọn hoặc phím Delete.'],
     lamp: ['Bấm chỗ trống để thêm đèn. Bấm vào đèn để chọn, kéo để dời.', 'Xoá: bấm × cạnh đèn đang chọn hoặc phím Delete.'],
-    edit: ['Kéo tay nắm: ô vuông dời điểm, chấm tròn đổi độ cong hay bán kính, hình thoi đổi tay nắm cong hay cỡ ô lưới.', 'Mỗi lần kéo là một bước hoàn tác. Giữ Shift: không bắt điểm. Bấm lên một đoạn để chọn nó.'],
-    erase: ['Rê lên vạch: phần sắp xoá sáng đỏ. Bấm để xoá một đoạn; Shift + bấm xoá cả vạch.', 'Xoá đoạn ở giữa thì vạch tách đôi. Lưới và vòng tròn xoá cả cái. Mỗi lần xoá là một bước hoàn tác (Ctrl+Z).'],
-    finish: ['Bấm lên đường để đặt đích: vạch tự nằm cắt ngang đường. Kéo để dời.', 'Mỗi sân một đích; xe chạm vạch là về đích. Chưa đặt đích thì xe chỉ chạy thử, không tính hoàn thành. Bàn phím: mũi tên dời, Q / E xoay, Delete xoá.'],
+    edit: ['Kéo tay nắm: ô vuông dời điểm, chấm tròn đổi độ cong hay bán kính, hình thoi đổi tay nắm cong hay cỡ ô lưới.', 'Mỗi lần kéo là một bước hoàn tác. Giữ Shift: tự do, không bắt điểm. Bấm lên một đoạn để chọn nó.'],
+    erase: ['Rê lên vạch: phần sắp xoá sáng đỏ. Bấm để xoá; chọn Xoá một đoạn hay Xoá cả vạch ở hàng trên.', 'Xoá đoạn ở giữa thì vạch tách đôi. Lưới và vòng tròn xoá cả cái. Mỗi lần xoá là một bước hoàn tác (Ctrl+Z).'],
+    finish: ['Bấm lên đường để đặt đích: vạch tự nằm cắt ngang đường. Kéo để dời.', 'Mỗi sân một đích; xe chạm vạch là về đích. Chưa đặt đích thì xe chỉ chạy thử, không tính hoàn thành. Bàn phím: mũi tên dời 10 mm, Q / E xoay 15° (thêm Shift: 1 mm, 1°), Delete xoá.'],
   };
-  function showHint() { showHint0(); const t = out('hint').title; out('hint2').textContent = t; $('[data-act="hintmore"]').hidden = !t; if (!t) { out('hint2').hidden = true; $('[data-act="hintmore"]').setAttribute('aria-expanded', 'false'); } }
+  // Shift has one meaning in every tool that places or drags something: free, no snapping (the eraser has nothing to snap)
+  const SHIFT_NOTE = 'Giữ Shift: tự do, không bắt điểm.';
+  function showHint() {
+    showHint0();
+    const h0 = out('hint');
+    if (tool !== 'erase' && h0.title && !/Shift/.test(h0.title)) h0.title += ' ' + SHIFT_NOTE;
+    const t = h0.title; out('hint2').textContent = t; $('[data-act="hintmore"]').hidden = !t; if (!t) { out('hint2').hidden = true; $('[data-act="hintmore"]').setAttribute('aria-expanded', 'false'); } }
   function showHint0() {
     const h = out('hint');
     if (touchLocked && touchScreen.matches) {
@@ -512,14 +556,14 @@ export function mountArena(root) {
     if (tool === 'draw' && CLICK_MODES.has(drawMode)) {
       const H = {
         line: [chain ? 'Bấm điểm tiếp theo, hoặc gõ độ dài rồi Enter. Xong: Enter, Esc hoặc bấm lại điểm cuối.' : 'Bấm để đặt điểm đầu (bấm ở ô đỏ để vẽ tiếp vạch đó), rồi bấm từng điểm.',
-          'Gõ số = độ dài (mm), Tab = góc quay (°, dương là quay trái). Chuột phải hoặc Backspace: bỏ điểm vừa đặt. Giữ Shift: không bắt điểm.'],
+          'Gõ số = độ dài (mm), Tab = góc quay (°, dương là quay trái). Chuột phải hoặc Backspace: bỏ điểm vừa đặt. Giữ Shift: tự do, không bắt điểm.'],
         arc: [chain ? 'Bấm điểm cuối của cung: cung tự nối tiếp, không gãy góc. Xong: Enter hoặc Esc.' : 'Bấm ở ô đỏ để nối cong từ một vạch có sẵn (đoạn đầu của vạch mới là đoạn thẳng).',
           'Bán kính cua hiện trong bong bóng; dưới 100 mm là cua gắt, dưới 75 mm quá gắt so với luật thi.'],
         curve: [chain ? (chain.bend ? 'Bấm điểm cuối của đường cong.' : 'Bấm điểm uốn: đường cong bị kéo về phía điểm này.') : 'Bấm để đặt điểm đầu của đường cong.',
           'Mỗi đường cong cần hai lần bấm: điểm uốn rồi điểm cuối. Chuột phải: bỏ lần bấm vừa rồi.'],
         circle: [shape ? 'Bấm để chốt bán kính.' : 'Bấm để đặt tâm vòng tròn.', 'Bán kính làm tròn theo bước lưới (hoặc 10 mm khi bật Độ dài).'],
-        grid: [!shape ? 'Bấm để đặt một góc của lưới.' : shape.pts.length === 1 ? 'Bấm để chốt bề ngang và hướng (số ô làm tròn theo cỡ ô).' : 'Bấm để chốt bề sâu.',
-          'Lưới vạch như sân RoboCup Junior (ô 300 mm). Cỡ ô chỉnh ở ô Cỡ ô.'],
+        grid: [!shape ? 'Bấm để đặt một góc của lưới.' : shape.pts.length === 1 ? 'Bấm để chốt chiều dài và hướng (số ô làm tròn theo ô).' : 'Bấm để chốt chiều rộng.',
+          'Ô lưới: gõ Dài và Rộng (mm) ở hàng tuỳ chọn; ổ khoá đóng thì Rộng luôn bằng Dài (ô vuông), mở thì nhập riêng. Sân RoboCup Junior dùng ô 300 mm.'],
       }[drawMode];
       h.textContent = H[0]; h.title = H[1];
     } else if (tool === 'draw') {
@@ -565,6 +609,15 @@ export function mountArena(root) {
   $('[data-slot="style"]').replaceWith(styleMenu.el);
   styleMenu.button.setAttribute('aria-describedby', 'ar-style-l');
   styleMenu.on(v => { lineStyle = v; showHint(); });
+  // Line thickness: a list of drawn lines, thin to thick, each with its mm value (no word to confuse with a cell's width)
+  const weightMenu = menuButton({ items: WEIGHTS, radio: true, value: 20, label: 'Độ dày vạch', cls: 'style-btn weight-btn', fallback: weightItem,
+    face: it => `${it.pic}<span class="face-text">${it.text}</span>` });
+  $('[data-slot="weight"]').replaceWith(weightMenu.el);
+  weightMenu.button.setAttribute('aria-describedby', 'ar-weight-l');
+  const esWeightMenu = menuButton({ items: WEIGHTS, radio: true, value: 20, label: 'Độ dày đoạn đã chọn', cls: 'style-btn weight-btn', fallback: weightItem,
+    face: it => `${it.pic}<span class="face-text">${it.text}</span>` });
+  $('[data-slot="es-weight"]').replaceWith(esWeightMenu.el);
+  esWeightMenu.button.setAttribute('aria-describedby', 'ar-esweight-l');
 
   // "Sân" menu: big steps that change the whole field, kept apart from the tools (NN/g Modes).
   const fieldMenu = menuButton({
@@ -606,6 +659,7 @@ export function mountArena(root) {
   function syncInputs() {
     syncInkToFloor();
     val('seed').value = state.run.seed;
+    syncLimit();
     val('temp').value = state.run.environment?.temperature ?? 30;
     amb.set(state.track.ambient?.dc ?? 0);
     const f = resolveFidelity(state.run.simulation);
@@ -621,6 +675,30 @@ export function mountArena(root) {
       'Mức 2: thêm bánh trượt khi tăng tốc gấp hoặc cua gắt, và pin yếu dần làm motor chậm lại (đọc điện áp pin qua chân analog để bù).',
     ][f.level] + (custom ? ' (đã chỉnh riêng từng mô hình)' : '');
   }
+  // ---------- time limit of a run: 3 minutes unless the user changes it or ticks "Không giới hạn" ----------
+  const limitNow = () => { const v = state.run.scoring?.timeLimit; return v === undefined ? DEFAULT_SCORING.timeLimit : v; };
+  function syncLimit() {
+    const v = limitNow(), none = v == null || !(v > 0);
+    out('limit').textContent = limitText(v);
+    val('lnone').checked = none;
+    if (!none) { val('lmin').value = String(Math.floor(v / 60)); val('lsec').value = String(Math.round(v % 60)); }
+    else if (val('lmin').value === '') { val('lmin').value = String(DEFAULT_SCORING.timeLimit / 60); val('lsec').value = '0'; }
+    val('lmin').disabled = val('lsec').disabled = none;
+  }
+  function setLimit(v) { const r = clone(state.run); r.scoring = { ...(r.scoring || {}), timeLimit: v }; set('run', r); }
+  const typedLimit = () => {
+    const m = Math.max(0, Math.min(600, Math.round(Number(val('lmin').value) || 0)));
+    const s = Math.max(0, Math.min(59, Math.round(Number(val('lsec').value) || 0)));
+    return Math.max(1, m * 60 + s); // at least one second
+  };
+  $('[data-act="limitedit"]').onclick = (ev) => {
+    const box = $('#ar-limit'), open = box.hidden;
+    box.hidden = !open; ev.currentTarget.setAttribute('aria-expanded', String(open));
+    if (open) (val('lnone').checked ? val('lnone') : val('lmin')).focus();
+  };
+  val('lmin').onchange = val('lsec').onchange = () => setLimit(typedLimit());
+  val('lnone').onchange = () => setLimit(val('lnone').checked ? null : typedLimit());
+
   function setSim(patch) {
     const r = clone(state.run);
     r.simulation = { ...(r.simulation || {}), ...patch };
@@ -781,7 +859,7 @@ export function mountArena(root) {
 
   /** Line style the next stroke takes: the one picked in the options row (a new stroke keeps it). */
   function currentStyle() {
-    const st = { style: lineStyle, width: Number(val('width').value) || 20, ink: val('ink').value };
+    const st = { style: lineStyle, width: Number(weightMenu.get()) || 20, ink: val('ink').value };
     if (lineStyle === 'dashed') Object.assign(st, { dash: 40, gap: 30 });
     return st;
   }
@@ -822,7 +900,7 @@ export function mountArena(root) {
     const dir = Math.atan2(p.gy - y0, p.gx - x0);
     const deg = a => Math.round(((a * 180 / Math.PI) % 360 + 540) % 360 - 180);
     const turn = d.before === null ? `Hướng ${deg(dir)}°` : `Quay ${deg(dir - d.before) > 0 ? '+' : ''}${deg(dir - d.before)}°`;
-    const text = `Dài ${Math.round(len)} mm · ${turn}` + (p.snap ? ` · lưới ${gridStep} mm` : ' · tự do');
+    const text = `Dài ${Math.round(len)} mm · ${turn}` + (p.snap ? ` · ô ${gridStep} mm` : ' · tự do');
     const [mx, my] = view.px(p.gx, p.gy);
     view.snapMark(mx, my, p.snap);
     if (coarse.matches) view.bubble(text, view.cssW / 2, 6, 'top');
@@ -1011,22 +1089,22 @@ export function mountArena(root) {
       const r = Math.max(step, Math.round(Math.hypot(p[0] - s0[0], p[1] - s0[1]) / step) * step);
       return { circle: { center: [s0[0], s0[1]], r_mm: r } };
     }
-    const cell = cellSize();
+    const [cu, cv] = cellSize();
     const a = shape.pts[1] || p;
     const ang = Math.atan2(a[1] - s0[1], a[0] - s0[0]);
-    const cols = Math.max(1, Math.round(Math.hypot(a[0] - s0[0], a[1] - s0[1]) / cell));
+    const cols = Math.max(1, Math.round(Math.hypot(a[0] - s0[0], a[1] - s0[1]) / cu));
     let rows = 1, origin = [s0[0], s0[1]];
     if (shape.pts[1]) {
       const d = -(p[0] - s0[0]) * Math.sin(ang) + (p[1] - s0[1]) * Math.cos(ang); // across, + = left of the width
-      rows = Math.max(1, Math.round(Math.abs(d) / cell));
-      if (d < 0) origin = [Math.round((s0[0] + Math.sin(ang) * rows * cell) * 1000) / 1000, Math.round((s0[1] - Math.cos(ang) * rows * cell) * 1000) / 1000];
+      rows = Math.max(1, Math.round(Math.abs(d) / cv));
+      if (d < 0) origin = [Math.round((s0[0] + Math.sin(ang) * rows * cv) * 1000) / 1000, Math.round((s0[1] - Math.cos(ang) * rows * cv) * 1000) / 1000];
     }
-    return { grid: { origin, angle_deg: Math.round(ang * 180 / Math.PI * 1000) / 1000, cell_mm: cell, cols, rows } };
+    return { grid: { origin, angle_deg: Math.round(ang * 180 / Math.PI * 1000) / 1000, cell_mm: cu, ...(cv !== cu ? { cell_w_mm: cv } : {}), cols, rows } };
   }
   function shapePress(p) {
     if (!shape) { shape = { kind: drawMode, pts: [[p[0], p[1]]] }; syncChain(); draw(); return; }
     const need = shape.kind === 'circle' ? 2 : 3;
-    if (shape.pts.length + 1 < need) { shape.pts.push([p[0], p[1]]); draw(); return; }
+    if (shape.pts.length + 1 < need) { shape.pts.push([p[0], p[1]]); showHint(); draw(); return; }
     const t = clone(state.track), st = currentStyle();
     const ids = new Set(t.pieces.map(q => q.id)), pre = shape.kind === 'circle' ? 'c' : 'g';
     let n = 1; while (ids.has(pre + n)) n++;
@@ -1037,11 +1115,31 @@ export function mountArena(root) {
     shape = null; syncChain();
     commit(t);
   }
-  const cellSize = () => Math.max(50, Math.min(1000, Math.round(Number(val('cell').value) || 300)));
+  // Cell of the next grid: length along the first two presses x width across, typed in 1 mm steps. The lock between the
+  // two boxes (closed: width follows length, a square cell; open: each its own) is the padlock of drawing programs.
+  const cellOf = k => Math.max(50, Math.min(1000, Math.round(Number(val(k).value) || 200)));
+  const cellSize = () => [cellOf('cellu'), cellOf('cellv')];
+  let cellLock = true;
+  function syncCellLock() {
+    const b = $('[data-act="celllock"]');
+    b.innerHTML = `${icon(cellLock ? 'lock' : 'lock-open')}<span class="sr">Khoá rộng bằng dài</span>`;
+    b.setAttribute('aria-pressed', String(cellLock));
+    b.title = cellLock ? 'Đang khoá: rộng luôn bằng dài (ô vuông). Bấm để mở khoá, nhập riêng.' : 'Đang mở: dài và rộng nhập riêng. Bấm để khoá (rộng bằng dài).';
+  }
+  $('[data-act="celllock"]').onclick = () => {
+    cellLock = !cellLock;
+    if (cellLock) val('cellv').value = val('cellu').value;
+    syncCellLock(); draw();
+  };
+  val('cellu').addEventListener('input', () => { if (cellLock) val('cellv').value = val('cellu').value; draw(); });
+  val('cellv').addEventListener('input', () => { if (cellLock) val('cellu').value = val('cellv').value; draw(); });
+  for (const k of ['cellu', 'cellv']) val(k).addEventListener('change', () => { val(k).value = String(cellOf(k)); if (cellLock) val(k === 'cellu' ? 'cellv' : 'cellu').value = val(k).value; });
+  syncCellLock();
 
   $('[data-act="backpt"]').onclick = () => { backPoint(); canvas.focus(); };
   $('[data-act="donechain"]').onclick = () => { finishChain(); canvas.focus(); };
-  canvas.addEventListener('contextmenu', (e) => { if (clickMode()) { e.preventDefault(); backPoint(); } });
+  // the browser's menu never opens on the field (in every tool); while drawing by presses a right press takes a point back
+  canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); if (clickMode()) backPoint(); });
   // keys while drawing by presses (unless a text box has the focus)
   document.addEventListener('keydown', (e) => {
     if (root.hidden || !clickMode() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1132,7 +1230,8 @@ export function mountArena(root) {
       if (shape.kind === 'circle') text = `Tròn · R ${parts.circle.r_mm} mm${radiusText(parts.circle.r_mm)}`;
       else {
         const g = parts.grid;
-        text = `${g.cols} × ${g.rows} ô · ${g.cols * g.cell_mm} × ${g.rows * g.cell_mm} mm · ${shape.pts.length === 1 ? 'bấm để chốt bề ngang' : 'bấm để chốt bề sâu'}`;
+        const [cu, cv] = gridCell(g);
+        text = `${g.cols} × ${g.rows} ô ${cu} × ${cv} mm · cả lưới ${g.cols * cu} × ${g.rows * cv} mm · ${shape.pts.length === 1 ? 'bấm để chốt chiều dài' : 'bấm để chốt chiều rộng'}`;
       }
     } else {
       text = { line: 'Bấm để đặt điểm đầu', arc: 'Bấm để đặt điểm đầu (bấm ở ô đỏ để nối cong từ vạch có sẵn)', curve: 'Bấm để đặt điểm đầu',
@@ -1164,7 +1263,7 @@ export function mountArena(root) {
   }));
   /** What a press at (x, y) would erase, with the shape to light up: {kind, pi?, si?, i?, mark}. */
   function eraseTarget(e, x, y, px, py, linesOnly = false) {
-    const t = state.track, whole = !linesOnly && (wholePiece || !!e?.shiftKey);
+    const t = state.track, whole = !linesOnly && wholePiece;
     if (!linesOnly && t.finish && view.finishHit(t.finish, x, y)) return { kind: 'finish', mark: { finish: t.finish } };
     const li = linesOnly ? -1 : (t.lights || []).findIndex(L => { const [cx, cy] = view.px(L.x, L.y); return pxDist(px, py, cx, cy) <= LAMP_GRAB_PX; });
     if (li >= 0) return { kind: 'lamp', i: li, mark: { lamp: t.lights[li] } };
@@ -1206,7 +1305,7 @@ export function mountArena(root) {
   // ---------- edit: choose a segment and change its style, ink, width (e.g. turn a gap back into a line) ----------
   let editSel = null; // {pi, si} (si = -1: a circle or a grid, the whole piece)
   function editSelTarget(e, x, y, px, py) {
-    const t = eraseTarget({ shiftKey: false }, x, y, px, py, true);
+    const t = eraseTarget(null, x, y, px, py, true);
     return t && (t.kind === 'seg' || t.kind === 'piece') ? { pi: t.pi, si: t.kind === 'seg' ? t.si : -1, mark: t.mark } : null;
   }
   function selObj(t = state.track) {
@@ -1228,7 +1327,7 @@ export function mountArena(root) {
     const seg = o.seg || {}, piece = o.piece || o;
     val('es-style').value = seg.style || piece.style || 'solid';
     val('es-ink').value = seg.ink ?? piece.ink ?? 'black';
-    val('es-width').value = seg.width ?? piece.width ?? 20;
+    esWeightMenu.set(seg.width ?? piece.width ?? 20);
   }
   function editSetProp(k, v) {
     const t = clone(state.track), o = selObj(t);
@@ -1243,7 +1342,7 @@ export function mountArena(root) {
   }
   val('es-style').onchange = () => editSetProp('style', val('es-style').value);
   val('es-ink').onchange = () => editSetProp('ink', val('es-ink').value);
-  val('es-width').onchange = () => editSetProp('width', val('es-width').value);
+  esWeightMenu.on(v => editSetProp('width', v));
   $('[data-act="es-del"]').onclick = () => {
     if (!editSel) return;
     const t = editSel.si < 0 ? erasePiece(state.track, editSel.pi) : eraseSegment(state.track, editSel.pi, editSel.si);
@@ -1266,10 +1365,12 @@ export function mountArena(root) {
       }
       if (p.grid) {
         const g = p.grid, a = (g.angle_deg || 0) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a);
-        const at = (i, j) => [g.origin[0] + ux * i * g.cell_mm - uy * j * g.cell_mm, g.origin[1] + uy * i * g.cell_mm + ux * j * g.cell_mm];
+        const [cu, cv] = gridCell(g);
+        const at = (i, j) => [g.origin[0] + ux * i * cu - uy * j * cv, g.origin[1] + uy * i * cu + ux * j * cv];
         out.push({ type: 'go', pi, x: g.origin[0], y: g.origin[1], shape: 'square' });
         const f = at(g.cols, g.rows); out.push({ type: 'gf', pi, x: f[0], y: f[1], shape: 'round' });
         const c = at(1, 0); out.push({ type: 'gc', pi, x: c[0], y: c[1], shape: 'diamond' });
+        const w = at(0, 1); out.push({ type: 'gw', pi, x: w[0], y: w[1], shape: 'diamond' });
         return;
       }
       const starts = segStarts(p);
@@ -1294,7 +1395,7 @@ export function mountArena(root) {
   }
   /** Measuring bubble while dragging a handle: what is being changed, in numbers, and what it snaps to. */
   function handleText(d) {
-    const mm = v => `${Math.round(v)} mm`, snapTxt = d.ptr.snap ? ` · lưới ${gridStep} mm` : ' · tự do';
+    const mm = v => `${Math.round(v)} mm`, snapTxt = d.ptr.snap ? ` · ô ${gridStep} mm` : ' · tự do';
     if (d.kind === 'box') {
       const pts = d.t.obstacles[d.i].points, w = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]), h = Math.hypot(pts[3][0] - pts[0][0], pts[3][1] - pts[0][1]);
       const ang = Math.round(Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]) * 180 / Math.PI);
@@ -1313,8 +1414,9 @@ export function mountArena(root) {
     if (h.type === 'cr') return `Vòng tròn R ${mm(p.circle.r_mm)}${radiusText(p.circle.r_mm)}`;
     const g = p.grid;
     if (h.type === 'go') return `Góc lưới x ${mm(g.origin[0])}, y ${mm(g.origin[1])}${snapTxt}`;
-    if (h.type === 'gf') return `${g.cols} × ${g.rows} ô · ${mm(g.cols * g.cell_mm)} × ${mm(g.rows * g.cell_mm)}`;
-    return `Cỡ ô ${mm(g.cell_mm)}`;
+    const [cu, cv] = gridCell(g);
+    if (h.type === 'gf') return `${g.cols} × ${g.rows} ô · ${mm(g.cols * cu)} × ${mm(g.rows * cv)}`;
+    return `Ô dài ${mm(cu)} × rộng ${mm(cv)}`;
   }
   /** The track with handle h dragged to p (from the track as it was when the drag started). */
   function applyHandle(h, base, p, e) {
@@ -1331,8 +1433,14 @@ export function mountArena(root) {
     const g = piece.grid, a = (g.angle_deg || 0) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a);
     if (h.type === 'go') return patchShape(base, h.pi, { origin: p });
     const du = (p[0] - g.origin[0]) * ux + (p[1] - g.origin[1]) * uy, dv = -(p[0] - g.origin[0]) * uy + (p[1] - g.origin[1]) * ux;
-    if (h.type === 'gf') return patchShape(base, h.pi, { cols: Math.max(1, Math.round(du / g.cell_mm)), rows: Math.max(1, Math.round(dv / g.cell_mm)) });
-    return patchShape(base, h.pi, { cell_mm: Math.max(50, Math.min(1000, Math.round(du / 10) * 10)) }); // 'gc': cell size
+    const [cu, cv] = gridCell(g), step = gridOn(e) ? gridStep : 1;
+    const size = d => Math.max(50, Math.min(1000, Math.round(d / step) * step));
+    if (h.type === 'gf') return patchShape(base, h.pi, { cols: Math.max(1, Math.round(du / cu)), rows: Math.max(1, Math.round(dv / cv)) });
+    // 'gc': cell length (a square cell stays square); 'gw': cell width (the cell becomes a rectangle)
+    if (h.type === 'gc') return patchShape(base, h.pi, { cell_mm: size(du) });
+    const t = patchShape(base, h.pi, { cell_w_mm: size(dv) });
+    if (t.pieces[h.pi].grid.cell_w_mm === cu) delete t.pieces[h.pi].grid.cell_w_mm;
+    return t;
   }
 
   // ---------- boxes: handles to resize (edges, corners) and turn, shown near the box under the pointer ----------
@@ -1545,21 +1653,22 @@ export function mountArena(root) {
   // keyboard on the field: arrows move the selection (or the robot), Delete removes, Q / E turn the robot
   canvas.addEventListener('keydown', (e) => {
     if (running) return;
-    const step = e.shiftKey ? 50 : 10;
+    // Shift means free, not snapped, here too: 1 mm and 1 degree instead of 10 mm and 15 degrees
+    const step = e.shiftKey ? 1 : 10, turn = e.shiftKey ? 1 : 15;
     const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
     if (tool === 'start') {
       const s = state.track.start || { x: 0, y: 0, theta: 0 };
       if (d) { e.preventDefault(); setStart({ x: s.x + d[0], y: s.y + d[1] }); }
-      else if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); setStart({ theta: (s.theta || 0) + 15 }); }
-      else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setStart({ theta: (s.theta || 0) - 15 }); }
+      else if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); setStart({ theta: (s.theta || 0) + turn }); }
+      else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setStart({ theta: (s.theta || 0) - turn }); }
       return;
     }
     if (tool === 'finish') {
       const f = state.track.finish;
       if (!f) return;
       if (d) { e.preventDefault(); setFinish({ x: clampX(f.x + d[0]), y: clampY(f.y + d[1]) }); }
-      else if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); setFinish({ theta: normDeg((f.theta || 0) + 15) }); }
-      else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setFinish({ theta: normDeg((f.theta || 0) - 15) }); }
+      else if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); setFinish({ theta: normDeg((f.theta || 0) + turn) }); }
+      else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setFinish({ theta: normDeg((f.theta || 0) - turn) }); }
       else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeFinish(); }
       return;
     }

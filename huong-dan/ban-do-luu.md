@@ -19,7 +19,7 @@ Có hai kiểu lưu:
 4. Nên **đổi tên** tệp cho dễ nhận, ví dụ `san-lop-10A-bai-1.json`. Giữ nguyên đuôi **`.json`**.
 
 Tệp sân chứa: mọi vạch, kiểu vạch, màu nền, xe xuất phát, đích, vật cản, đèn, ánh sáng phòng, mặt sàn.
-Tệp **không** chứa: code, robot, mức mô phỏng, seed, cỡ ô bắt điểm.
+Tệp **không** chứa: code, robot, mức mô phỏng, seed, giới hạn thời gian, cỡ ô bắt điểm.
 
 ## Lưu cả code và robot
 

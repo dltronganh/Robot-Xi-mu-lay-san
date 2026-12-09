@@ -13,7 +13,7 @@ Thanh công cụ có ba hàng:
    | Công cụ | Dùng để |
    |---|---|
    | **Vẽ đường** | vẽ vạch cho robot chạy theo |
-   | **Sửa** | kéo tay nắm để sửa vạch đã vẽ; bấm một đoạn để đổi kiểu, màu, bề rộng của nó |
+   | **Sửa** | kéo tay nắm để sửa vạch đã vẽ; bấm một đoạn để đổi kiểu, màu, độ dày của nó |
    | **Tẩy** | xoá một đoạn vạch (hoặc cả vạch), đích, đèn, vật cản |
    | **Đặt: Xe** | đặt chỗ và hướng xe lúc bắt đầu |
    | **Đặt: Đích** | đặt vạch đích (xe chạm là hoàn thành) |
@@ -39,7 +39,7 @@ Kết quả mờ đi kèm dòng "Sân đã đổi, bấm Chạy để chấm l�
 
 ## 1. Vẽ đường
 
-Bấm **Vẽ đường**. Hàng tuỳ chọn hiện ra với **Cách vẽ** (Tay, Thẳng, Nối cong, Cong, Tròn, Lưới) và kiểu vạch (Kiểu, Màu, Bề rộng).
+Bấm **Vẽ đường**. Hàng tuỳ chọn hiện ra với **Cách vẽ** (Tay, Thẳng, Nối cong, Cong, Tròn, Lưới) và kiểu vạch (Kiểu, Màu, Độ dày).
 
 Mỗi vạch là một mảnh riêng. **Ô đỏ** là đầu cuối của một vạch: bắt đầu vẽ ở ô đỏ thì vẽ tiếp vạch đó; bắt đầu ở chỗ khác thì thành
 vạch mới.
@@ -94,14 +94,20 @@ vạch mới.
 
 ### Lưới (bàn cờ)
 
-Vạch kẻ ô như sân thi RoboCup Junior. Ô **Cỡ ô** (mặc định 300 mm) hiện khi chọn Lưới.
+Vạch kẻ ô như sân thi RoboCup Junior (ô 300 mm). Chọn **Lưới** thì hàng tuỳ chọn hiện **Ô lưới**: hai ô **Dài** và **Rộng** (mm, gõ
+từng 1 mm, mặc định 200 × 200) và giữa chúng là nút **ổ khoá**:
 
-1. Bấm **Lưới**.
+- **ổ khoá đóng** (mặc định, tô xanh): Rộng luôn bằng Dài, gõ một số là ô vuông;
+- **ổ khoá mở**: Dài và Rộng nhập riêng, ô chữ nhật.
+
+**Dài** là cạnh ô theo hướng bấm thứ hai, **Rộng** là cạnh ô theo hướng bấm thứ ba.
+
+1. Bấm **Lưới**, gõ cỡ ô.
 2. Bấm **một góc** của lưới.
-3. Bấm để chốt **bề ngang và hướng**.
-4. Bấm để chốt **bề sâu**. Bong bóng ghi số ô, ví dụ "2 × 1 ô · 600 × 300 mm".
+3. Bấm để chốt **chiều dài và hướng**.
+4. Bấm để chốt **chiều rộng**. Bong bóng ghi số ô và cỡ, ví dụ "2 × 1 ô 300 × 300 mm · cả lưới 600 × 300 mm".
 
-![Lưới: đã chốt bề ngang, đang chọn bề sâu](anh/ve-luoi.png)
+![Lưới: đã chốt chiều dài, đang chọn chiều rộng](anh/ve-luoi.png)
 
 ### Sửa (công cụ riêng trên hàng 1)
 
@@ -109,8 +115,8 @@ Vạch kẻ ô như sân thi RoboCup Junior. Ô **Cỡ ô** (mặc định 300 m
 2. Kéo tay nắm:
    - **ô vuông**: dời một điểm (các đoạn hai bên đi theo);
    - **chấm tròn** trên cung hay vòng tròn: đổi độ cong, đổi bán kính;
-   - **hình thoi**: chỉnh đường cong, hoặc đổi cỡ ô của lưới.
-3. **Bấm lên một đoạn** (không phải tay nắm) để chọn nó: đoạn có viền xanh, hàng tuỳ chọn hiện **Kiểu**, **Màu**, **Rộng** của đoạn
+   - **hình thoi**: chỉnh đường cong; ở lưới có hai hình thoi, một đổi **dài** của ô, một đổi **rộng** của ô.
+3. **Bấm lên một đoạn** (không phải tay nắm) để chọn nó: đoạn có viền xanh, hàng tuỳ chọn hiện **Kiểu**, **Màu**, **Độ dày** của đoạn
    đó và nút **Xoá đoạn này**. Ví dụ muốn bỏ một khe: chọn đoạn khe, đổi **Kiểu** sang **Liền**.
 4. Mỗi lần kéo hay đổi là một bước hoàn tác.
 
@@ -118,12 +124,13 @@ Vạch kẻ ô như sân thi RoboCup Junior. Ô **Cỡ ô** (mặc định 300 m
 
 Chưa làm được: dời cả một vạch một lần (mới dời từng điểm), xoay lưới.
 
-### Kiểu vạch, màu vạch, bề rộng
+### Kiểu vạch, màu vạch, độ dày
 
 - **Kiểu vạch**: **Liền**, **Đứt** (40 mm vạch, 30 mm trống), **Bỏ trống** (đoạn không có vạch, để làm khe: xe phải tự đi qua).
 - **Màu vạch**: **Mực đen** (mắt robot thấy rõ), **Bút dạ** (mắt người thấy đen, nhưng mắt hồng ngoại của robot gần như không thấy),
   **Mực trắng** (cho nền đen).
-- **Bề rộng**: 10 đến 40 mm, mặc định 20 mm.
+- **Độ dày**: bấm nút có hình nét vạch, chọn trong danh sách các nét vẽ sẵn từ mảnh tới dày (10, 15, 19, 20, 25, 30, 40 mm; 19 mm là
+  bề rộng băng keo điện), như danh sách độ dày nét của Word / PowerPoint. Mặc định 20 mm.
 
 Màu vạch tự theo màu nền mỗi khi sân đổi (nền trắng: mực đen; nền đen: mực trắng). Chọn màu gần màu nền thì có dòng nhắc "mắt dò khó
 thấy". Muốn xoá sạch sân: menu **Sân** → **Sân trống**.
@@ -138,9 +145,15 @@ Hàng **Bắt điểm** (hàng 3) có bốn nút bật / tắt (bật là tô xa
 - **Đầu mút**: dính vào đầu và cuối các vạch đã vẽ.
 - **Góc 15°**: góc quay tròn 15°.
 - **Độ dài 10 mm**: độ dài tròn 10 mm (mặc định tắt).
-- **Lưới**: dính vào lưới ẩn (không vẽ ra). Cỡ ô 10 / 20 / 50 / 100 mm chọn ở ô ngay bên cạnh.
+- **Ô**: dính vào ô của lưới ẩn (không vẽ ra). Cỡ ô 10 / 20 / 50 / 100 mm chọn ở ô ngay bên cạnh (mặc định đọc liền là "Ô 10 mm").
+  Lưới ẩn này khác công cụ vẽ **Lưới** (vẽ vạch thật lên sân).
 
-Giữ **Shift** khi bấm hoặc kéo để đặt tự do.
+**Shift chỉ có một nghĩa, ở mọi công cụ:** giữ **Shift** khi bấm hoặc kéo là **tự do, không bắt điểm** (không dính đầu mút, góc, ô;
+xoay xe, đích, vật cản cũng không theo nấc 15°). Với bàn phím cũng vậy: mũi tên dời 10 mm, thêm Shift thì dời 1 mm; Q / E xoay 15°,
+thêm Shift thì xoay 1°.
+
+**Chuột phải** trên sân không mở menu của trình duyệt (ở mọi công cụ). Khi đang vẽ bằng cách bấm từng điểm (Thẳng, Nối cong, Cong,
+Tròn, Lưới), chuột phải bỏ điểm vừa đặt.
 
 ### Cua gắt
 
@@ -152,10 +165,10 @@ tối thiểu của luật thi RobotChallenge). Trang không cấm, chỉ nhắc
 ## 2. Xe xuất phát
 
 1. Bấm **Xe** (trong nhóm **Đặt**).
-2. Kéo thân xe để dời. Kéo **chấm tròn ở mũi xe** để xoay (mỗi nấc 15°; giữ Shift để xoay tự do).
+2. Kéo thân xe để dời. Kéo **chấm tròn ở mũi xe** để xoay (mỗi nấc 15°; giữ Shift: tự do, không bắt).
 3. Hoặc gõ số vào **Vị trí x**, **y** (mm) và **Hướng** (°), hay bấm **Xoay trái 15°** / **Xoay phải 15°**.
 
-Bàn phím: mũi tên để dời, **Q** / **E** để xoay.
+Bàn phím: mũi tên dời 10 mm, **Q** / **E** xoay 15°; thêm **Shift** thì dời 1 mm, xoay 1°.
 
 ![Xe xuất phát: ô Vị trí, Hướng, nút xoay](anh/xe-xuat-phat.png)
 
@@ -178,7 +191,7 @@ nhắc màu vàng.
 2. Nhấn giữ ở chỗ trống và kéo để vẽ một hộp.
 3. Bấm vào hộp để chọn, kéo để dời.
 4. **Đổi cỡ, xoay**: rê chuột gần hộp, tay nắm hiện ra. Kéo **ô vuông** ở góc hoặc **hình thoi** giữa cạnh để đổi cỡ (cạnh đối diện
-   đứng yên, cỡ bắt theo lưới). Kéo **chấm tròn** phía trên hộp để xoay (mỗi nấc 15°, giữ Shift để xoay tự do).
+   đứng yên, cỡ bắt theo ô ẩn). Kéo **chấm tròn** phía trên hộp để xoay (mỗi nấc 15°; giữ Shift: tự do, không bắt).
 5. Xoá: dấu **×** cạnh hộp, phím **Delete**, nút **Xoá vật cản này**, hoặc Tẩy.
 
 Robot có cảm biến siêu âm sẽ "thấy" vật cản.
@@ -201,7 +214,8 @@ như không. Con số này là giả định, chưa đo trên linh kiện thật
 1. Bấm **Tẩy**.
 2. Rê chuột lên vạch: phần sắp xoá **sáng đỏ**.
 3. Bấm để xoá **một đoạn** (một cạnh thẳng, một cung, một đường cong, một nét tay). Xoá đoạn ở giữa thì vạch tách đôi.
-4. Hàng tuỳ chọn có hai nút **Xoá một đoạn** / **Xoá cả vạch**. Chọn **Xoá cả vạch** (hoặc giữ **Shift** khi bấm) để xoá cả vạch.
+4. Hàng tuỳ chọn có hai nút **Xoá một đoạn** / **Xoá cả vạch**. Chọn **Xoá cả vạch** để xoá cả vạch;
+   **Xoá một đoạn** để xoá một đoạn. Giữ Shift ở Tẩy không làm gì khác (Shift chỉ có nghĩa "tự do, không bắt điểm").
    Lưới và vòng tròn luôn xoá cả cái.
 
 Tẩy cũng xoá đích, đèn, vật cản. Mỗi lần xoá là một bước hoàn tác.

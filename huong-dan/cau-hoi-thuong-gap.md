@@ -25,7 +25,9 @@ Code chưa giữ được xe trên vạch. Thử **Dò line nâng cao**, giảm 
 [Mô phỏng và kết quả](muc-mo-phong.md#2-kết-quả).
 
 **"Hết giờ" là sao?**
-Mỗi lượt chạy tối đa 60 giây (thời gian trong mô phỏng). Quá 60 giây chưa chạm đích thì dừng. Nếu xe đứng yên, dòng lý do ghi thêm
+Mỗi lượt chạy có giới hạn thời gian (thời gian trong mô phỏng), mặc định **3 phút**. Hết giới hạn mà chưa chạm đích thì dừng, dòng lý do
+ghi ví dụ "Hết giờ (đủ 3 phút)". Đổi giới hạn: dưới nút Chạy, bấm **Đổi** cạnh "Giới hạn thời gian", gõ số phút, số giây, hoặc tick
+**Không giới hạn** (khi đó xe chạy tới khi chạm đích, rời vạch, ra khỏi sân, hoặc bạn bấm Dừng). Nếu xe đứng yên, dòng lý do ghi thêm
 "xe đứng yên từ giây …": thường do code dừng xe (ví dụ siêu âm thấy vật cản gần) hay xe kẹt.
 
 **Vì sao lần này hoàn thành, lần sau lại không?**

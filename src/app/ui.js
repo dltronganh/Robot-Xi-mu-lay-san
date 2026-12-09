@@ -86,9 +86,10 @@ let menuSeq = 0;
  *   items: [{ value, text, pic?, icon? }]   radio: true = one item is the current choice (menuitemradio + aria-checked)
  *   label: the name read out for the button (the current choice is added for radio menus)
  *   face(item): markup shown on the button for the current item (radio) ; for action menus pass `faceHtml`.
+ *   fallback(value): the item to show when the current value is none of the items (e.g. a width typed in an old file).
  * Returns { el, set(value), get(), on(fn) } ; fn(value) runs when the user picks an item.
  */
-export function menuButton({ items, radio = false, value = null, label, face, faceHtml = '', cls = '' }) {
+export function menuButton({ items, radio = false, value = null, label, face, faceHtml = '', cls = '', fallback = null }) {
   const id = `mb${++menuSeq}`;
   const wrap = document.createElement('span');
   wrap.className = 'menu-wrap';
@@ -100,7 +101,7 @@ export function menuButton({ items, radio = false, value = null, label, face, fa
   let cur = value; const fns = [];
   function paint() {
     if (radio) {
-      const it = items.find(x => String(x.value) === String(cur)) || items[0];
+      const it = items.find(x => String(x.value) === String(cur)) || (fallback ? fallback(cur) : items[0]);
       btn.innerHTML = `${face ? face(it) : esc(it.text)}${icon('chevron-down')}`;
       btn.setAttribute('aria-label', `${label}: ${it.text}`);
       btn.title = `${label}: ${it.text}`;
@@ -168,6 +169,12 @@ export function linePic(style, w = 56) {
       + `<line x1="${a}" y1="${y - 4}" x2="${a}" y2="${y + 4}" stroke="currentColor" stroke-width="1.5"/><line x1="${b}" y1="${y - 4}" x2="${b}" y2="${y + 4}" stroke="currentColor" stroke-width="1.5"/>`
     : `<line x1="${a}" y1="${y}" x2="${b}" y2="${y}" stroke="currentColor" stroke-width="4"${style === 'dashed' ? ' stroke-dasharray="9 6"' : ''}/>`;
   return `<svg class="linepic" width="${w}" height="16" viewBox="0 0 ${w} 16" aria-hidden="true" focusable="false">${line}</svg>`;
+}
+
+/** A line drawn as thick as a floor line of w mm (like an office program's line weight list), for a picker. */
+export function weightPic(w, len = 56) {
+  const t = Math.max(1, Math.round(w * 0.3 * 10) / 10); // 40 mm -> 12 px: the thickest still fits the 16 px row
+  return `<svg class="linepic" width="${len}" height="16" viewBox="0 0 ${len} 16" aria-hidden="true" focusable="false"><line x1="3" y1="8" x2="${len - 3}" y2="8" stroke="currentColor" stroke-width="${t}"/></svg>`;
 }
 
 /**

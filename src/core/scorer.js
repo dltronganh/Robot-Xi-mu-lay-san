@@ -15,7 +15,7 @@ import { finishRect, rectsTouch } from './track.js';
 import { sincos } from './dmath.js';
 
 export const DEFAULT_SCORING = {
-  timeLimit: 180,    // s (RobotChallenge: 3 minutes, [CB] §6)
+  timeLimit: 180,    // s (RobotChallenge: 3 minutes, [CB] §6); null = no limit (runs until stopped or finished)
   offLineDist: null, // mm; null = half body width + half line width ([CB] §6)
   offLineTime: 2,    // s, assumed
 };
@@ -56,7 +56,8 @@ export class Scorer {
     if (this.finishBox) {
       if (this.touchesFinish(pose)) { if (this.armed) return this.finish(t, true, 'finished'); } else this.armed = true;
     }
-    if (t >= this.cfg.timeLimit) return this.finish(t, false, 'timeout');
+    const limit = this.cfg.timeLimit;
+    if (limit != null && limit > 0 && t >= limit) return this.finish(t, false, 'timeout');
   }
 
   /** Robot body rectangle at this pose overlaps the finish band. */

@@ -147,8 +147,6 @@ export function geometry(robot) {
     casterX: (b.caster_from_back_mm ?? b.length_mm - 10) - b.axle_from_back_mm,
     // centre of mass relative to the axle; assumed at the middle of the body unless given (suy luận)
     comX: (b.center_of_mass_from_back_mm ?? b.length_mm / 2) - b.axle_from_back_mm,
-    // collision circle: centred on the body, radius half the longest side (2D, simple)
-    bodyCenterX: b.length_mm / 2 - b.axle_from_back_mm, bodyRadius: Math.max(b.length_mm, b.width_mm) / 2,
   };
 }
 

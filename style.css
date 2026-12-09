@@ -244,6 +244,10 @@ canvas.field.panning { cursor: grabbing !important; }
 
 /* result: completed or not, and the time; a note when the track has no finish line */
 .kpis.two { grid-template-columns: repeat(2, 1fr); }
+.limit-box { padding: 4px 8px; background: var(--panel-2); border-radius: 6px; }
+.limit-box[hidden] { display: none; }
+.limit-box input[type="number"] { width: 4.5em; }
+label.inline-check { display: inline-flex; gap: 4px; align-items: center; }
 .warn-note { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; padding: 6px 8px; font-size: 13px; color: var(--ink);
   background: var(--panel-2); border-left: 3px solid var(--warn); border-radius: var(--radius-s); }
 .warn-note[hidden] { display: none; }
@@ -285,6 +289,12 @@ button.snap[aria-pressed="false"] { color: var(--muted); }
 .snaprow { background: var(--panel-2); border-radius: var(--radius-s); padding: 4px 8px; margin: 0 0 8px; }
 .snaprow[hidden] { display: none; }
 .snaprow .grid-step select { min-height: 30px; font-size: 13px; }
+.toolbar .cell-size { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.cell-size input[type="number"] { width: 3.9em; }
+.cell-size .lbl { white-space: nowrap; }
+@media (max-width: 420px) { .toolbar .cell-size { gap: 3px; } }
+.cell-lock[aria-pressed="true"] { color: var(--accent); }
+.weight-btn { min-width: 6.5em; }
 .es-props[hidden], [data-o="esinfo"][hidden] { display: none; }
 .erase-modes button[aria-pressed="true"] { background: var(--sel); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 @media (max-width: 1440px) {

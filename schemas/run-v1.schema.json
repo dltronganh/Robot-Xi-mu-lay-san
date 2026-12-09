@@ -32,7 +32,12 @@
    "type": "object",
    "properties": {
     "timeLimit": {
-     "type": "number"
+     "type": [
+      "number",
+      "null"
+     ],
+     "default": 180,
+     "description": "giới hạn thời gian một lượt chạy (giây, thời gian mô phỏng); null = không giới hạn (chạy tới khi chạm đích, hỏng hay người dùng dừng)"
     },
     "offLineDist": {
      "type": [

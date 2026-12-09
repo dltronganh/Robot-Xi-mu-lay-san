@@ -22,12 +22,15 @@ dòng "Sân đã đổi, bấm Chạy để chấm lại". Lúc xe đang chạy 
   - **Có**: bất kỳ phần nào của thân xe chạm vạch đích;
   - **Không**: xe dừng trước khi chạm đích;
   - **Chạy thử**: sân chưa có đích, xe chạy để thử code, không tính hoàn thành.
-- **Thời gian**: thời gian trong mô phỏng tới lúc chạm đích. Chưa chạm đích thì ghi "–"; giây lúc dừng nằm ở dòng lý do.
+- **Thời gian**: thời gian trong mô phỏng tới lúc chạm đích, dưới một phút ghi "12.34 s", từ một phút ghi kiểu đồng hồ bấm giờ "2:05.34"
+  (2 phút 5,34 giây). Chưa chạm đích thì ghi "–"; lúc dừng nằm ở dòng lý do.
 - Dòng dưới cho biết **vì sao dừng**:
   - **Chạm đích**;
   - **Rời vạch quá lâu**: xe ở xa mọi vạch hơn 2 giây;
   - **Ra khỏi sân**;
-  - **Hết giờ**: chạy quá **60 giây** mà chưa chạm đích (nếu xe đứng yên thì có thêm "xe đứng yên từ giây …");
+  - **Hết giờ**: chạy đủ **giới hạn thời gian** (mặc định 3 phút, ghi "Hết giờ (đủ 3 phút)") mà chưa chạm đích (nếu xe đứng yên thì có
+    thêm "xe đứng yên từ giây …"). Đổi giới hạn: nút **Đổi** cạnh "Giới hạn thời gian" dưới nút Chạy; tick **Không giới hạn** thì xe chạy
+    tới khi chạm đích, hỏng, hoặc bạn bấm Dừng;
   - **Lỗi khi chạy code**, **Lỗi dịch code**.
 
   Cùng dòng đó có **lệch vạch trung bình** (mm) và số lần **mất vạch**: hai số tốt để so hai bản code.

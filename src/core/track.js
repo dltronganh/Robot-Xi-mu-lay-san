@@ -95,12 +95,18 @@ export function pieceEnd(piece) {
   return { x: p[0], y: p[1], dir: atan2(p[1] - q[1], p[0] - q[0]) };
 }
 
+/** Cell size of a grid piece: [along its direction, across it] (mm). cell_w_mm absent = a square cell. */
+export function gridCell(g) {
+  const u = g.cell_mm || 300;
+  return [u, g.cell_w_mm || u];
+}
+
 /** Flattens one piece into runs. */
 export function flattenPiece(piece, index = 0) {
   if (piece.grid) {
     const g = piece.grid, [sn, cs] = sincos((g.angle_deg || 0) * PI / 180), st = styleOf({}, piece);
-    const cell = g.cell_mm || 300, cols = Math.max(1, g.cols | 0), rows = Math.max(1, g.rows | 0);
-    const at = (i, j) => [g.origin[0] + cs * i * cell - sn * j * cell, g.origin[1] + sn * i * cell + cs * j * cell];
+    const [cu, cv] = gridCell(g), cols = Math.max(1, g.cols | 0), rows = Math.max(1, g.rows | 0);
+    const at = (i, j) => [g.origin[0] + cs * i * cu - sn * j * cv, g.origin[1] + sn * i * cu + cs * j * cv];
     const runs = [];
     for (let j = 0; j <= rows; j++) { const r = newRun(piece, index); addPoint(r, at(0, j), st); addPoint(r, at(cols, j), st); runs.push(r); }
     for (let i = 0; i <= cols; i++) { const r = newRun(piece, index); addPoint(r, at(i, 0), st); addPoint(r, at(i, rows), st); runs.push(r); }

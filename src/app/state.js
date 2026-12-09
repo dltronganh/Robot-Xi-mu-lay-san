@@ -12,6 +12,7 @@ import { upgradeRobot } from '../doc/robot.js';
 import { upgradeTrack } from '../doc/track.js';
 
 const KEY = 'mo-phong-robot:v1:docs';
+const LIMIT_KEY = 'mo-phong-robot:time-limit-set';
 /** Older formats this app can still open, with their upgrade function. */
 const UPGRADES = { robot: upgradeRobot, track: upgradeTrack };
 function upgrade(kind, doc, want) {
@@ -39,6 +40,13 @@ export async function init() {
     const doc = saved && saved[k] ? upgrade(k, saved[k], defaults[k].format) : null;
     state[k] = doc && doc.format === defaults[k].format ? doc : defaults[k];
   }
+  // Runs saved before the time limit could be changed hold the old fixed 60 s; give them the new default once.
+  try {
+    if (!localStorage.getItem(LIMIT_KEY)) {
+      if (state.run.scoring?.timeLimit === 60) state.run = { ...state.run, scoring: { ...state.run.scoring, timeLimit: defaults.run.scoring.timeLimit } };
+      localStorage.setItem(LIMIT_KEY, '1');
+    }
+  } catch { /* storage may be blocked */ }
   state.defaults = defaults;
 }
 
