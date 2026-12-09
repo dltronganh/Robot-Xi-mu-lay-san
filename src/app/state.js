@@ -66,7 +66,8 @@ export async function importDoc(kind, file) {
     const want = state.defaults[kind].format;
     let doc = JSON.parse(await file.text());
     try { doc = upgrade(kind, doc, want) || doc; } catch { /* reported below */ }
-    if (doc.format !== want) return `Tệp không phải ${want}`;
+    const what = { track: 'tệp sân', robot: 'tệp robot' }[kind] || 'tệp đúng loại';
+    if (doc.format !== want) return `Tệp này không phải ${what} (định dạng ${doc.format || 'không rõ'}, cần ${want} hoặc bản cũ hơn).`;
     set(kind, doc);
     return null;
   } catch (e) { return 'Không đọc được tệp: ' + e.message; }

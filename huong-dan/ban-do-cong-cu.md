@@ -1,0 +1,204 @@
+# Bản đồ: các công cụ làm sân
+
+[← Mục lục](README.md)
+
+Sân là bản đồ nhìn từ trên xuống, đơn vị milimét (mm). Sân mẫu rộng 1800 × 1400 mm. Mọi công cụ nằm ở tab **2 · Sân**.
+
+![Hàng công cụ và hàng tuỳ chọn của Vẽ đường](anh/san-thanh-cong-cu.png)
+
+Hàng trên cùng có sáu công cụ, mỗi lúc dùng một cái:
+
+| Công cụ | Dùng để |
+|---|---|
+| **Vẽ đường** | vẽ vạch cho robot chạy theo |
+| **Xe xuất phát** | đặt chỗ và hướng xe lúc bắt đầu |
+| **Đích** | đặt vạch đích (xe chạm là hoàn thành) |
+| **Vật cản** | thêm hộp chắn đường (cho siêu âm) |
+| **Đèn** | thêm đèn chiếu xuống sân |
+| **Tẩy** | xoá một đoạn vạch, đích, đèn, vật cản |
+
+Bên phải có **Hoàn tác**, **Làm lại** và menu **Sân**. Dòng chữ ngay trên sân luôn nhắc bước tiếp theo phải làm gì.
+
+---
+
+## 1. Vẽ đường
+
+Bấm **Vẽ đường**. Hàng tuỳ chọn hiện ra với **Cách vẽ**: Tay, Thẳng, Nối cong, Cong, Tròn, Lưới, Sửa.
+
+Mỗi vạch là một mảnh riêng. **Ô đỏ** là đầu cuối của một vạch: bắt đầu vẽ ở ô đỏ thì vẽ tiếp vạch đó; bắt đầu ở chỗ khác thì thành
+vạch mới.
+
+### Tay
+
+1. Bấm **Cách vẽ: Tay**.
+2. Nhấn giữ chuột trên sân và kéo. Vạch đi theo tay.
+3. Thả chuột là xong một nét.
+
+![Vẽ tay](anh/ve-tay.png)
+
+### Thẳng (đoạn thẳng, gõ số được)
+
+1. Bấm **Thẳng**.
+2. Bấm điểm đầu, rồi bấm từng điểm tiếp theo. Mỗi lần bấm là một đoạn thẳng. Dải tím là đoạn sắp đặt.
+3. Muốn chính xác thì **gõ số**: gõ độ dài (mm), bấm **Tab**, gõ góc quay (độ; dương là quay trái, âm là quay phải so với đoạn trước),
+   rồi **Enter**. Bong bóng ghi "Dài 300 mm · Quay -90° · số gõ vào".
+4. Lỡ bấm sai: **chuột phải**, **Backspace** hoặc nút **Lùi điểm**.
+5. Xong vạch: **Enter**, **Esc**, bấm đúp, bấm lại điểm cuối, hoặc nút **Xong nét**. Bấm vào điểm đầu để khép thành vòng kín.
+
+![Thẳng: đang gõ 300 mm, quay -90°](anh/ve-thang-go-so.png)
+
+### Nối cong (cung tròn nối tiếp)
+
+1. Bấm **Nối cong**.
+2. Bấm vào **ô đỏ** ở cuối một vạch có sẵn.
+3. Bấm điểm cuối của cung. Cung tự nối tiếp, không gãy góc. Bong bóng ghi bán kính **R**.
+4. Bấm tiếp để nối thêm cung, hoặc **Enter** / **Esc** để xong.
+
+![Nối cong từ cuối một đoạn thẳng, R 300 mm](anh/ve-noi-cong.png)
+
+### Cong (đường cong)
+
+1. Bấm **Cong**.
+2. Bấm điểm đầu.
+3. Bấm **điểm uốn**: đường cong bị kéo về phía điểm này.
+4. Bấm **điểm cuối**.
+
+![Cong: đã bấm điểm đầu, đang chọn điểm uốn](anh/ve-cong.png)
+
+### Tròn (vòng tròn)
+
+1. Bấm **Tròn**.
+2. Bấm **tâm**.
+3. Rê ra ngoài, bấm để chốt **bán kính**.
+
+![Tròn: đang chọn bán kính](anh/ve-tron.png)
+
+### Lưới (bàn cờ)
+
+Vạch kẻ ô như sân thi RoboCup Junior. Ô **Cỡ ô** (mặc định 300 mm) hiện khi chọn Lưới.
+
+1. Bấm **Lưới**.
+2. Bấm **một góc** của lưới.
+3. Bấm để chốt **bề ngang và hướng**.
+4. Bấm để chốt **bề sâu**. Bong bóng ghi số ô, ví dụ "2 × 1 ô · 600 × 300 mm".
+
+![Lưới: đã chốt bề ngang, đang chọn bề sâu](anh/ve-luoi.png)
+
+### Sửa (kéo tay nắm)
+
+1. Bấm **Sửa**. Mọi vạch hiện **tay nắm** màu tím.
+2. Kéo tay nắm:
+   - **ô vuông**: dời một điểm (các đoạn hai bên đi theo);
+   - **chấm tròn** trên cung hay vòng tròn: đổi độ cong, đổi bán kính;
+   - **hình thoi**: chỉnh đường cong, hoặc đổi cỡ ô của lưới.
+3. Mỗi lần kéo là một bước hoàn tác.
+
+![Sửa: tay nắm trên đoạn thẳng, cung, đường cong, lưới, vòng tròn](anh/ve-sua.png)
+
+Chưa làm được: dời cả một vạch một lần (mới dời từng điểm), xoay lưới.
+
+### Kiểu vạch, màu vạch, bề rộng
+
+- **Kiểu vạch**: **Liền**, **Đứt** (40 mm vạch, 30 mm trống), **Bỏ trống** (đoạn không có vạch, để làm khe: xe phải tự đi qua).
+- **Màu vạch**: **Mực đen** (mắt robot thấy rõ), **Bút dạ** (mắt người thấy đen, nhưng mắt hồng ngoại của robot gần như không thấy),
+  **Mực trắng** (cho nền đen).
+- **Bề rộng**: 10 đến 40 mm, mặc định 20 mm.
+- **Xoá hết đường**: xoá mọi vạch (hoàn tác được).
+
+Chọn trước khi vẽ: lựa chọn áp cho vạch mới.
+
+### Bắt điểm
+
+Hàng **Bắt điểm** có bốn nút bật / tắt (bật là tô xanh). Bắt điểm giúp vạch nối khít, thẳng hàng, số đo tròn.
+
+- **Đầu mút**: dính vào đầu và cuối các vạch đã vẽ.
+- **Góc 15°**: góc quay tròn 15°.
+- **Độ dài 10 mm**: độ dài tròn 10 mm (mặc định tắt).
+- **Lưới**: dính vào lưới ẩn (không vẽ ra). Cỡ ô 10 / 20 / 50 / 100 mm chọn trong menu **Sân**.
+
+Giữ **Shift** khi bấm hoặc kéo để đặt tự do.
+
+### Cua gắt
+
+Khi vẽ cung, đường cong hay vòng tròn, đoạn có bán kính dưới 100 mm được tô **cam** (cua gắt), dưới 75 mm tô cam đậm (gắt hơn mức
+tối thiểu của luật thi RobotChallenge). Trang không cấm, chỉ nhắc.
+
+---
+
+## 2. Xe xuất phát
+
+1. Bấm **Xe xuất phát**.
+2. Kéo thân xe để dời. Kéo **chấm tròn ở mũi xe** để xoay (mỗi nấc 15°; giữ Shift để xoay tự do).
+3. Hoặc gõ số vào **Vị trí x**, **y** (mm) và **Hướng** (°), hay bấm **Xoay trái 15°** / **Xoay phải 15°**.
+
+Bàn phím: mũi tên để dời, **Q** / **E** để xoay.
+
+![Xe xuất phát: ô Vị trí, Hướng, nút xoay](anh/xe-xuat-phat.png)
+
+## 3. Đích
+
+Xe chạy tới khi **bất kỳ phần nào của thân xe chạm vạch đích**. Mỗi sân có một đích.
+
+1. Bấm **Đích**.
+2. Bấm lên đường ở chỗ muốn về đích. Vạch đích ca-rô tự nằm cắt ngang đường.
+3. Kéo để dời. Có **Xoay trái / phải 15°**, ô **Bề ngang vạch** (mm) và nút **Xoá đích**.
+
+![Đích: hàng tuỳ chọn và vạch ca-rô trên sân](anh/dich.png)
+
+**Sân chưa có đích** thì xe vẫn chạy để thử code, nhưng ô Kết quả ghi **Chạy thử**, không tính hoàn thành. Dưới nút Chạy có dòng
+nhắc màu vàng.
+
+## 4. Vật cản
+
+1. Bấm **Vật cản**.
+2. Nhấn giữ ở chỗ trống và kéo để vẽ một hộp.
+3. Bấm vào hộp để chọn, kéo để dời. Xoá: dấu **×** cạnh hộp, phím **Delete**, hoặc nút **Xoá vật cản này**.
+
+Robot có cảm biến siêu âm sẽ "thấy" vật cản.
+
+![Vật cản vừa vẽ](anh/vat-can.png)
+
+## 5. Đèn
+
+1. Bấm **Đèn**.
+2. Bấm chỗ trống để thêm đèn, hoặc bấm vào đèn có sẵn để chọn.
+3. Chọn **Loại đèn** (Đèn LED, Đèn huỳnh quang, Bóng sợi đốt, Đèn halogen, Nắng chiếu qua cửa sổ) và **Độ sáng trên sàn** (lux).
+
+Dòng bên cạnh cho biết mắt dò nhận thêm bao nhiêu hồng ngoại. Cùng số lux, bóng sợi đốt và halogen làm robot nhiễu nhiều; đèn LED gần
+như không. Con số này là giả định, chưa đo trên linh kiện thật.
+
+![Đèn đang chọn: Loại đèn, Độ sáng trên sàn](anh/den.png)
+
+## 6. Tẩy
+
+1. Bấm **Tẩy**.
+2. Rê chuột lên vạch: phần sắp xoá **sáng đỏ**.
+3. Bấm để xoá **một đoạn** (một cạnh thẳng, một cung, một đường cong, một nét tay). Xoá đoạn ở giữa thì vạch tách đôi.
+4. **Shift + bấm** (hoặc bật nút **Xoá cả vạch**, tiện trên điện thoại) để xoá cả vạch. Lưới và vòng tròn luôn xoá cả cái.
+
+Tẩy cũng xoá đích, đèn, vật cản. Mỗi lần xoá là một bước hoàn tác.
+
+![Tẩy: đoạn thẳng đứng sáng đỏ trước khi xoá](anh/tay-xoa.png)
+
+---
+
+## Hoàn tác, phóng to, nền đen
+
+- **Hoàn tác** (Ctrl+Z) và **Làm lại** (Ctrl+Y): mọi thay đổi trên sân đều quay lại được. Sau bước lớn (xoá hết đường, mở sân khác)
+  có dòng nhắc dưới sân kèm nút **Hoàn tác**.
+- **Phóng to / thu nhỏ**: nút kính lúp ở góc trên bên phải sân, hoặc Ctrl + lăn chuột. **Vừa màn hình** để thấy cả sân. Khi đang phóng
+  to: giữ **Space** rồi kéo, hoặc kéo bằng chuột giữa, để dời sân. Trên điện thoại: hai ngón để dời và phóng.
+
+  ![Sân phóng to](anh/phong-to.png)
+
+- **Nền đen, vạch trắng**: menu **Sân** → **Nền đen, vạch trắng**. Mọi vạch đen đổi thành mực trắng. Mắt robot khi đó thấy vạch
+  **sáng** hơn nền, nên **code phải đổi theo** (trong code mẫu: đổi `#define LINE HIGH` thành `#define LINE LOW`). Đổi lại:
+  **Nền trắng, vạch đen**.
+
+  ![Nền đen, vạch trắng](anh/nen-den.png)
+
+Trên điện thoại: bấm là chạm. Vẽ chính xác trên máy tính thì dễ hơn.
+
+## Đọc tiếp
+
+[Lưu sân](ban-do-luu.md) · [Dùng sân cũ](ban-do-dung-ban-do-cu.md) · [Tải sân có sẵn lên](ban-do-tai-len.md) · [Mô phỏng và kết quả](muc-mo-phong.md)

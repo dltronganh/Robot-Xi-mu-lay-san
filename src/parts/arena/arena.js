@@ -432,7 +432,7 @@ export function mountArena(root) {
     obstacle: ['Kéo ở chỗ trống để thêm vật cản. Bấm vào vật cản để chọn, kéo để dời.', 'Xoá: bấm × cạnh vật đang chọn hoặc phím Delete.'],
     lamp: ['Bấm chỗ trống để thêm đèn. Bấm vào đèn để chọn, kéo để dời.', 'Xoá: bấm × cạnh đèn đang chọn hoặc phím Delete.'],
     erase: ['Rê lên vạch: phần sắp xoá sáng đỏ. Bấm để xoá một đoạn; Shift + bấm xoá cả vạch.', 'Xoá đoạn ở giữa thì vạch tách đôi. Lưới và vòng tròn xoá cả cái. Mỗi lần xoá là một bước hoàn tác (Ctrl+Z).'],
-    finish: ['Bấm lên đường để đặt đích: vạch tự nằm cắt ngang đường. Kéo để dời.', 'Mỗi sân một đích; xe chạm vạch là về đích. Chưa đặt đích thì về đích khi đi hết đường. Bàn phím: mũi tên dời, Q / E xoay, Delete xoá.'],
+    finish: ['Bấm lên đường để đặt đích: vạch tự nằm cắt ngang đường. Kéo để dời.', 'Mỗi sân một đích; xe chạm vạch là về đích. Chưa đặt đích thì xe chỉ chạy thử, không tính hoàn thành. Bàn phím: mũi tên dời, Q / E xoay, Delete xoá.'],
   };
   function showHint() {
     const h = out('hint');
@@ -671,7 +671,7 @@ export function mountArena(root) {
   function syncFinish() {
     const f = state.track.finish;
     out('nofinish').hidden = !!f; // a track without a finish line still runs, as a trial
-    out('finfo').textContent = f ? `Đích ở x ${f.x}, y ${f.y} mm, hướng ${f.theta || 0}°.` : 'Chưa có đích: xe về đích khi đi hết đường. Bấm lên đường để đặt.';
+    out('finfo').textContent = f ? `Đích ở x ${f.x}, y ${f.y} mm, hướng ${f.theta || 0}°.` : 'Chưa có đích: xe chạy thử, không tính hoàn thành. Bấm lên đường để đặt.';
     val('flen').value = f ? (f.length || 240) : '';
     val('flen').disabled = !f;
     root.querySelectorAll('[data-frot], [data-act="delfinish"]').forEach(b => { b.disabled = !f; });
@@ -1493,7 +1493,8 @@ export function mountArena(root) {
     sel = null;
     const err = await importDoc('track', f);
     e.target.value = '';
-    if (err) out('reason').textContent = err; else toast('Đã mở sân từ tệp.');
+    out('reason').textContent = err || '';
+    if (!err) toast('Đã mở sân từ tệp.');
   };
 
   // Any document change invalidates the loaded session.

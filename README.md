@@ -5,32 +5,31 @@ Mô phỏng robot chạy ngay trong trình duyệt: miễn phí, mở, không c�
 
 **Dùng ngay:** <https://dltronganh.github.io/Robot-Xi-mu-lay-san/>
 
-**Hướng dẫn sử dụng đầy đủ (có ảnh, bài tập cho lớp, câu hỏi thường gặp): [HUONG_DAN.md](HUONG_DAN.md)**
+## Hướng dẫn sử dụng
 
-![Sân mẫu sau khi robot về đích](assets/huong-dan/01-san-chay-xong.png)
+**[Mục lục hướng dẫn](huong-dan/README.md)**: từng bước, có ảnh, viết cho giáo viên và học sinh.
+
+- [Bắt đầu nhanh (5 phút)](huong-dan/bat-dau-nhanh.md)
+- [Code](huong-dan/code.md) · [Xưởng · Cơ khí](huong-dan/xuong-co-khi.md) · [Xưởng · Điện](huong-dan/xuong-dien.md)
+- Bản đồ (sân): [Công cụ làm sân](huong-dan/ban-do-cong-cu.md) · [Dùng sân cũ](huong-dan/ban-do-dung-ban-do-cu.md) ·
+  [Lưu sân](huong-dan/ban-do-luu.md) · [Tải lên sân có sẵn](huong-dan/ban-do-tai-len.md)
+- [Mô phỏng và kết quả](huong-dan/muc-mo-phong.md) · [Cho giáo viên](huong-dan/cho-giao-vien.md) ·
+  [Câu hỏi thường gặp](huong-dan/cau-hoi-thuong-gap.md)
+
+![Trang Sân: sân bên trái, nút Chạy và Kết quả bên phải](huong-dan/anh/san-tong-quan.png)
 
 ## Ba phần
 
 - **1 · Code**: viết code kiểu Arduino (C) cho bo Uno, có hai bài dò line mẫu (cơ bản và nâng cao) để so sánh.
-- **2 · Sân**: vẽ đường (liền, đứt, khe; bắt điểm vào lưới, có số đo khi vẽ), đặt xe, vạch đích, vật cản, đèn (loại đèn và lux); chọn mức mô phỏng từ "lý tưởng" tới "gần thật" (nhiễu cảm biến,
-  linh kiện lệch nhau, bánh trượt, pin yếu); bấm **Chạy** và xem kết quả.
+- **2 · Sân**: vẽ vạch (tay, thẳng, cung nối tiếp, đường cong, vòng tròn, lưới; bắt điểm, gõ số), sửa bằng tay nắm, tẩy; đặt xe,
+  vạch đích, vật cản, đèn; chọn mức mô phỏng từ "lý tưởng" tới "gần thật"; bấm **Chạy** và xem kết quả.
 - **3 · Xưởng**: chỉnh kích thước xe, bánh, motor, pin, số mắt dò line, gắn tới ba cảm biến siêu âm; nối dây trên sơ đồ bo Arduino.
   Bảng dây dùng được để lắp robot thật.
-
-## Bắt đầu trong 5 phút
-
-1. Mở trang.
-2. Tab **2 · Sân** → nút **Sân** → **Sân thử: góc vuông**.
-3. Tab **1 · Code** → **Code mẫu** → **Dò line nâng cao (PD, góc gấp, khe)**.
-4. Quay lại tab **2 · Sân**, bấm **Chạy** (đổi **Tốc độ** sang **nhanh nhất** nếu muốn).
-5. Xem ô **Kết quả**: **Hoàn thành** (xe chạm vạch đích) và **Thời gian**. Rồi thử lại với **Dò line cơ bản (P)**.
-
-Bài làm tự lưu trong trình duyệt. Chi tiết từng nút, ý nghĩa mức mô phỏng, seed và gợi ý bài tập: [HUONG_DAN.md](HUONG_DAN.md).
 
 ## Góp ý
 
 Gửi lại cho người đã chia sẻ trang cho bạn, hoặc mở một mục ở phần **Issues** của kho mã này. Báo lỗi thì gửi kèm ảnh chụp, mức mô
-phỏng, seed, tệp sân và code (xem [HUONG_DAN.md, Gửi góp ý](HUONG_DAN.md#gửi-góp-ý)).
+phỏng, seed, tệp sân và code.
 
 ## Chạy trên máy
 
