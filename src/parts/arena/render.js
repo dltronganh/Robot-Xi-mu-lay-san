@@ -10,22 +10,54 @@
 const SEL = '#b35c00'; // selection colour (matches --focus in style.css)
 
 export class View {
-  constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.scale = 0.4; this.pad = 8; }
+  constructor(canvas) {
+    this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.scale = 0.4; this.pad = 8;
+    // zoom 1 = the whole field fits the canvas; pan moves the zoomed field (CSS px). The view never changes the
+    // documents: every pointer position goes through world(), every drawing through px(), so zoom cannot shift edits.
+    this.zoom = 1; this.panX = 0; this.panY = 0; this.base = 0.4; this.w = 1; this.h = 1; this.cssW = 600; this.cssH = 400;
+    this.ox = this.pad; this.oy = this.pad;
+  }
 
-  fit(track) {
+  /**
+   * Size the canvas to its CSS width and at most maxH CSS px high, and fit the whole field inside, true to scale
+   * (the field never stretches; spare room on the sides stays empty). Keeps the current zoom and pan.
+   */
+  fit(track, maxH = Infinity) {
     const c = this.canvas;
     const dpr = globalThis.devicePixelRatio || 1;
     const cssW = c.clientWidth || 600;
-    this.scale = (cssW - 2 * this.pad) / track.size.w;
-    const cssH = track.size.h * this.scale + 2 * this.pad;
+    const fullH = track.size.h * (cssW - 2 * this.pad) / track.size.w + 2 * this.pad;
+    const cssH = Math.round(Math.max(160, Math.min(fullH, maxH)));
     c.style.height = cssH + 'px';
     c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.h = track.size.h;
+    this.w = track.size.w; this.h = track.size.h; this.cssW = cssW; this.cssH = cssH;
+    this.base = Math.min((cssW - 2 * this.pad) / this.w, (cssH - 2 * this.pad) / this.h);
+    this.apply();
   }
-  px(x, y) { return [this.pad + x * this.scale, this.pad + (this.h - y) * this.scale]; }
+  static ZOOM_MAX = 8;
+  /** Recompute scale and origin from zoom and pan; the pan is held so the field cannot slide out of sight. */
+  apply() {
+    this.zoom = Math.max(1, Math.min(View.ZOOM_MAX, this.zoom));
+    this.scale = this.base * this.zoom;
+    const fw = this.w * this.scale, fh = this.h * this.scale;
+    const mx = Math.max(0, (fw - this.cssW) / 2 + this.pad), my = Math.max(0, (fh - this.cssH) / 2 + this.pad);
+    this.panX = Math.max(-mx, Math.min(mx, this.panX)); this.panY = Math.max(-my, Math.min(my, this.panY));
+    this.ox = (this.cssW - fw) / 2 + this.panX; this.oy = (this.cssH - fh) / 2 + this.panY;
+  }
+  /** Zoom by a factor keeping the canvas point (cx, cy) over the same spot of the field (default: the centre). */
+  zoomAt(factor, cx = this.cssW / 2, cy = this.cssH / 2) {
+    const [wx, wy] = this.world(cx, cy);
+    this.zoom *= factor; this.apply();
+    const [nx, ny] = this.px(wx, wy);
+    this.panX += cx - nx; this.panY += cy - ny; this.apply();
+  }
+  panBy(dx, dy) { this.panX += dx; this.panY += dy; this.apply(); }
+  /** Back to the whole field. */
+  fitAll() { this.zoom = 1; this.panX = 0; this.panY = 0; this.apply(); }
+  px(x, y) { return [this.ox + x * this.scale, this.oy + (this.h - y) * this.scale]; }
   /** CSS pixel -> world mm */
-  world(px, py) { return [(px - this.pad) / this.scale, this.h - (py - this.pad) / this.scale]; }
+  world(px, py) { return [(px - this.ox) / this.scale, this.h - (py - this.oy) / this.scale]; }
 
   drawTrack(track, { showGaps = true, selected = null, hover = null } = {}) {
     const g = this.ctx, s = this.scale;

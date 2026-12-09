@@ -32,7 +32,7 @@ const REASONS = {
 
 export function mountArena(root) {
   root.innerHTML = `
-  <div class="split">
+  <div class="split arena-split">
     <div class="stage">
       <div class="toolbar main-tools" role="toolbar" aria-label="Công cụ làm sân">
         <div class="seg tools" role="group" aria-label="Công cụ">
@@ -76,10 +76,17 @@ export function mountArena(root) {
       <p class="hint field-hint" data-o="hint"></p>
       <div class="field-wrap">
         <canvas class="field" tabindex="0" aria-label="Sân mô phỏng nhìn từ trên xuống. Khi đang chọn đèn, vật cản hoặc xe: phím mũi tên để dời, Delete để xoá, Q và E để xoay xe. Ctrl+Z hoàn tác."></canvas>
+        <div class="zoom-ctl" role="group" aria-label="Phóng to, thu nhỏ sân">
+          <button type="button" class="mini" data-zoom="out" aria-label="Thu nhỏ" title="Thu nhỏ (Ctrl + lăn chuột, phím -)">${icon('zoom-out')}</button>
+          <span class="zoom-pct" data-o="zoom" aria-live="polite">100 %</span>
+          <button type="button" class="mini" data-zoom="in" aria-label="Phóng to" title="Phóng to (Ctrl + lăn chuột, phím +)">${icon('zoom-in')}</button>
+          <button type="button" class="mini" data-zoom="fit" aria-label="Vừa màn hình: thấy cả sân" title="Thấy cả sân (phím 0)">${icon('scan')}<span class="long">Vừa màn hình</span><span class="short" aria-hidden="true">Vừa</span></button>
+        </div>
         <div class="toast" role="status" aria-live="polite" hidden><span data-o="toast"></span><button type="button" class="mini" data-act="toast-undo">${icon('undo-2')}Hoàn tác</button><span class="toast-key" aria-hidden="true">Ctrl+Z</span></div>
       </div>
     </div>
     <aside class="panel">
+      <div class="panel-fixed">
       <section>
         <h2>Chạy</h2>
         <div class="row run-buttons">
@@ -91,6 +98,21 @@ export function mountArena(root) {
           <label>Tốc độ <select data-k="speed"><option value="1">×1</option><option value="4">×4</option><option value="max">nhanh nhất</option></select></label>
           <label>Số ngẫu nhiên (seed) <input data-k="seed" type="number" step="1" title="Cùng số = chạy lại y hệt (cùng nhiễu, cùng kết quả)"></label>
         </div>
+      </section>
+      <section class="result" aria-live="polite">
+        <h2>Kết quả</h2>
+        <div class="kpis">
+          <div><span class="k">Về đích</span><span class="v" data-o="done">–</span></div>
+          <div><span class="k">Thời gian</span><span class="v" data-o="time">–</span></div>
+          <div><span class="k">Quãng đường</span><span class="v" data-o="pct">–</span></div>
+        </div>
+        <p class="note" data-o="reason"></p>
+        <details class="tech" data-o="techbox" hidden><summary>Chi tiết kỹ thuật</summary><p class="small" data-o="tech"></p></details>
+      </section>
+      </div>
+      <div class="panel-scroll" role="region" tabindex="0" aria-label="Cài đặt mô phỏng, cảm biến, Serial Monitor">
+      <section>
+        <h2>Mô phỏng</h2>
         <div class="row">
           <label>Mức mô phỏng <select data-k="level">${LEVELS.map(l => `<option value="${l.level}">${l.label}</option>`).join('')}</select></label>
         </div>
@@ -106,16 +128,6 @@ export function mountArena(root) {
         </div>
         ${rangeField({ id: 'arena-amb', label: 'Ánh sáng phòng (0 = tối, 0,4 = nắng chiếu vào)', unit: '', min: 0, max: 0.4, step: 0.01, attrs: 'data-k="amb"' })}
       </section>
-      <section class="result" aria-live="polite">
-        <h2>Kết quả</h2>
-        <div class="kpis">
-          <div><span class="k">Về đích</span><span class="v" data-o="done">–</span></div>
-          <div><span class="k">Thời gian</span><span class="v" data-o="time">–</span></div>
-          <div><span class="k">Quãng đường</span><span class="v" data-o="pct">–</span></div>
-        </div>
-        <p class="note" data-o="reason"></p>
-        <details class="tech" data-o="techbox" hidden><summary>Chi tiết kỹ thuật</summary><p class="small" data-o="tech"></p></details>
-      </section>
       <section>
         <h2>Cảm biến</h2>
         <div class="eyes" data-o="eyes"></div>
@@ -127,6 +139,7 @@ export function mountArena(root) {
         <h2>Serial Monitor</h2>
         <pre class="serial" data-o="serial"></pre>
       </section>
+      </div>
     </aside>
   </div>`;
 
@@ -217,8 +230,120 @@ export function mountArena(root) {
     else view.drawRobotAt(state.robot, startPose(), { handle: placing });
   }
   const startPose = () => { const s = state.track.start || { x: 0, y: 0 }; return { x: s.x, y: s.y, theta: (s.theta || 0) * Math.PI / 180 }; };
-  function refit() { view.fit(state.track); draw(); }
-  new ResizeObserver(refit).observe(canvas);
+  // ---------- size and zoom (G-12): the whole field always fits the window, true to scale ----------
+  // On a wide screen the field is as tall as the window allows (no page scroll to see its lower half) and the side
+  // panel scrolls on its own beside it; on a narrow screen (one column) the field fits the width and never takes
+  // more than most of the window's height. Zoom and pan only change the view, never the documents.
+  const split = root.querySelector('.arena-split');
+  const wide = matchMedia('(min-width: 901px)');
+  const BOTTOM_GAP = 16; // px kept free under the field and the panel
+  function refit() {
+    if (root.hidden || !canvas.clientWidth) return;
+    let maxH;
+    if (wide.matches) {
+      const top = canvas.getBoundingClientRect().top + scrollY;
+      const stagePad = 11; // stage padding + border under the canvas
+      maxH = Math.max(240, innerHeight - top - stagePad - BOTTOM_GAP);
+      split.style.setProperty('--arena-h', Math.max(320, innerHeight - (split.getBoundingClientRect().top + scrollY) - BOTTOM_GAP) + 'px');
+    } else {
+      maxH = Math.round(innerHeight * 0.75);
+      split.style.removeProperty('--arena-h');
+    }
+    view.fit(state.track, maxH); syncZoom(); draw();
+  }
+  new ResizeObserver(refit).observe($('.field-wrap'));
+  addEventListener('resize', refit);
+  wide.addEventListener('change', refit);
+
+  function syncZoom() {
+    out('zoom').textContent = Math.round(view.zoom * 100) + ' %';
+    $('[data-zoom="out"]').disabled = view.zoom <= 1.001;
+    $('[data-zoom="in"]').disabled = view.zoom >= View.ZOOM_MAX - 0.001;
+    $('[data-zoom="fit"]').disabled = view.zoom <= 1.001 && !view.panX && !view.panY;
+    canvas.classList.toggle('zoomed', view.zoom > 1.001);
+  }
+  function zoomBy(f, cx, cy) { view.zoomAt(f, cx, cy); syncZoom(); draw(); }
+  $('[data-zoom="in"]').onclick = () => zoomBy(1.25);
+  $('[data-zoom="out"]').onclick = () => zoomBy(1 / 1.25);
+  $('[data-zoom="fit"]').onclick = () => { view.fitAll(); syncZoom(); draw(); };
+  // Ctrl + wheel (and the trackpad pinch, which browsers send as Ctrl + wheel) zooms at the pointer; a plain wheel
+  // over a zoomed field pans it; a plain wheel over the whole field scrolls the page as usual.
+  canvas.addEventListener('wheel', (e) => {
+    const r = canvas.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      zoomBy(Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) * 0.002), e.clientX - r.left, e.clientY - r.top);
+    } else if (view.zoom > 1.001) {
+      e.preventDefault();
+      view.panBy(-(e.shiftKey ? e.deltaY : e.deltaX), e.shiftKey ? 0 : -e.deltaY); draw();
+    }
+  }, { passive: false });
+  // Pan: middle button drag, or hold Space and drag with the left button (works while drawing and while running).
+  let spaceDown = false, panning = null;
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || root.hidden || view.zoom <= 1.001) return;
+    if (e.target !== canvas && e.target !== document.body) return; // Space still presses buttons and types in boxes
+    e.preventDefault(); if (!spaceDown) { spaceDown = true; canvas.classList.add('pan-ready'); }
+  });
+  addEventListener('keyup', (e) => { if (e.code === 'Space') { spaceDown = false; canvas.classList.remove('pan-ready'); } });
+  addEventListener('blur', () => { spaceDown = false; canvas.classList.remove('pan-ready'); });
+  function panStart(e) {
+    if (view.zoom <= 1.001 || !(e.button === 1 || (e.button === 0 && spaceDown))) return false;
+    e.preventDefault(); e.stopImmediatePropagation();
+    panning = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    canvas.setPointerCapture(e.pointerId); canvas.classList.add('panning');
+    return true;
+  }
+  canvas.addEventListener('pointerdown', panStart, true); // capture phase: runs before the edit tools
+  // Touch: one finger edits as before; two fingers move and pinch the view. The second finger cancels whatever the
+  // first one had started (a stroke, a drag), so a pinch never leaves a scrap of line behind.
+  const touches = new Map();
+  let pinch = null;
+  const mid = () => { const [a, b] = [...touches.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size !== 2) return;
+    e.stopImmediatePropagation();
+    if (drag) { drag = null; state.track = JSON.parse(shownSnap); syncSel(); }
+    pinch = mid(); canvas.setPointerCapture(e.pointerId); draw();
+  }, true);
+  canvas.addEventListener('pointermove', (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!pinch || touches.size !== 2) return;
+    e.stopImmediatePropagation();
+    const m = mid(), r = canvas.getBoundingClientRect();
+    view.panBy(m.x - pinch.x, m.y - pinch.y);
+    if (pinch.d > 20 && m.d > 20) view.zoomAt(m.d / pinch.d, m.x - r.left, m.y - r.top);
+    pinch = m; syncZoom(); draw();
+  }, true);
+  const touchEnd = (e) => {
+    if (!touches.delete(e.pointerId)) return;
+    if (pinch) { e.stopImmediatePropagation(); if (touches.size < 2) pinch = touches.size ? { lifted: true } : null; }
+    if (!touches.size) pinch = null;
+  };
+  canvas.addEventListener('pointerup', touchEnd, true);
+  canvas.addEventListener('pointercancel', touchEnd, true);
+  // the finger left over after a pinch must not start editing
+  canvas.addEventListener('pointermove', (e) => { if (pinch?.lifted && touches.has(e.pointerId)) e.stopImmediatePropagation(); }, true);
+  canvas.addEventListener('pointermove', (e) => {
+    if (!panning || e.pointerId !== panning.id) return;
+    e.stopImmediatePropagation();
+    view.panBy(e.clientX - panning.x, e.clientY - panning.y); panning.x = e.clientX; panning.y = e.clientY; draw();
+  }, true);
+  const panEnd = (e) => { if (panning && e.pointerId === panning.id) { e.stopImmediatePropagation(); panning = null; canvas.classList.remove('panning'); } };
+  canvas.addEventListener('pointerup', panEnd, true);
+  canvas.addEventListener('pointercancel', panEnd, true);
+  canvas.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); }); // no autoscroll / paste
+  canvas.addEventListener('mousedown', (e) => { if (e.button === 1 && view.zoom > 1.001) e.preventDefault(); });
+  // Keys on the field: + / - zoom, 0 fits the whole field (arrows stay for moving the selection).
+  canvas.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomBy(1.25); }
+    else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomBy(1 / 1.25); }
+    else if (e.key === '0') { e.preventDefault(); view.fitAll(); syncZoom(); draw(); }
+  });
 
   // ---------- tools ----------
   // Hints sit right above the field (where the eyes are), two ideas at most; the rest is in the title (pointer hover).
@@ -669,7 +794,7 @@ export function mountArena(root) {
   // Any document change invalidates the loaded session.
   onChange((kind) => {
     loaded = false; running = false; done = false; sim.pause(); frame = null;
-    if (kind === 'track') trackChanged();
+    if (kind === 'track') { trackChanged(); if (state.track.size.w !== view.w || state.track.size.h !== view.h) { view.fitAll(); refit(); } }
     syncInputs(); syncSel(); syncRun(); if (tool === 'draw') showHint(); draw();
   });
   toolbar = rovingToolbar($('.main-tools'));
