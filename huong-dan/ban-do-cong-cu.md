@@ -141,13 +141,19 @@ Chọn trước khi vẽ: lựa chọn áp cho vạch mới.
 ### Bắt điểm
 
 Hàng **Bắt điểm** (hàng 3) có bốn nút bật / tắt (bật là tô xanh), dùng cho mọi công cụ. Bắt điểm giúp vạch nối khít, thẳng hàng, số
-đo tròn.
+đo tròn. Nút **?** cuối hàng mở một đoạn giải thích ngắn (dùng được cả trên điện thoại). Mỗi kiểu có dấu hiệu riêng trên sân lúc nó
+tác dụng:
 
-- **Đầu mút**: dính vào đầu và cuối các vạch đã vẽ.
-- **Góc 15°**: góc quay tròn 15°.
-- **Độ dài 10 mm**: độ dài tròn 10 mm (mặc định tắt).
-- **Ô**: dính vào ô của lưới ẩn (không vẽ ra). Cỡ ô 10 / 20 / 50 / 100 mm chọn ở ô ngay bên cạnh (mặc định đọc liền là "Ô 10 mm").
-  Lưới ẩn này khác công cụ vẽ **Lưới** (vẽ vạch thật lên sân).
+- **Đầu mút**: dính vào đầu và cuối các vạch đã vẽ. Con trỏ tới gần đầu một vạch thì đầu đó hiện **ô vuông màu cam** (sẽ nối vào
+  đây), bong bóng ghi "đầu mút".
+- **Góc 15°**: hướng tròn từng 15° so với đoạn trước. Khi góc được bắt, sân hiện **tia nét đứt** mờ theo hướng đó.
+- **Độ dài**: độ dài tròn theo bước gõ ở ô ngay bên cạnh (mm, số nguyên từ 1; mặc định 100 mm; trình duyệt nhớ số đã gõ). Nút mặc
+  định tắt; tắt thì ô số mờ đi. Bong bóng ghi "bắt 100 mm" (theo số đã đặt). Phím mũi tên vẫn dời 10 mm (Shift: 1 mm), không theo bước này.
+- **Ô**: dính vào lưới bắt điểm. Khi nút bật, lưới **hiện mờ phía sau** sân lúc đang làm sân (mọi công cụ), cứ 5 ô một vạch đậm
+  hơn; thu nhỏ đến mức ô quá dày thì chỉ còn vạch đậm. Lưới ẩn khi xe đang chạy và không bao giờ nằm trong tệp sân. Cỡ ô 10 / 20 / 50 /
+  100 mm chọn ở ô ngay bên cạnh (đọc liền là "Ô 10 mm"). Lưới này khác công cụ vẽ **Lưới** (vẽ vạch thật lên sân cho robot chạy).
+
+![Lưới bắt điểm hiện mờ khi nút Ô bật](anh/bat-diem-luoi-mo.png)
 
 **Shift chỉ có một nghĩa, ở mọi công cụ:** giữ **Shift** khi bấm hoặc kéo là **tự do, không bắt điểm** (không dính đầu mút, góc, ô;
 xoay xe, đích, vật cản cũng không theo nấc 15°). Với bàn phím cũng vậy: mũi tên dời 10 mm, thêm Shift thì dời 1 mm; Q / E xoay 15°,

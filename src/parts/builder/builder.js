@@ -17,7 +17,7 @@ import { CATALOG } from '../../devices/catalog.js';
 import { PROFILES } from '../../board/board.js';
 import { rangeField, bindRange, menuButton, confirmBox, PART_NAMES, portName } from '../../app/ui.js';
 import { icon } from '../../ui/icons.js';
-import { partPorts, pinOf, autoWire, checkRobot, geometry, upgradeRobot, ROBOT_FORMAT } from '../../doc/robot.js';
+import { partPorts, pinOf, autoWire, checkRobot, geometry, upgradeRobot, ROBOT_FORMAT, sonarShadows } from '../../doc/robot.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -82,6 +82,7 @@ export function mountBuilder(root) {
   <div class="split mech" data-pane="mech">
     <div class="stage">
       <div class="carview"><canvas class="preview" width="560" height="380" aria-label="Robot nhìn từ trên xuống, có kích thước"></canvas></div>
+      <div class="sonar-warns" data-o="sonarwarn" role="status"></div>
       <div class="facts-wrap">
         <div class="facts" data-o="facts"></div>
         <p class="hint">Gốc toạ độ của robot là tâm trục bánh (chấm cam): xe quay tại chỗ quanh điểm này. Mọi vị trí tính bằng mm từ đó.</p>
@@ -168,12 +169,23 @@ export function mountBuilder(root) {
     drawPreview(r);
     drawWiring(r);
     wireTable(r);
-    const diags = checkRobot(r, profileOf(r));
+    const sw = sonarWarnings(r);
+    $('[data-o="sonarwarn"]').innerHTML = sw.map(w => `<p class="warn-note"><span>${esc(w.text)}</span></p>`).join('');
+    const diags = checkRobot(r, profileOf(r)).concat(sw);
     $('[data-o="errs"]').innerHTML = (note ? `<li class="note">${esc(note)}</li>` : '')
       + (diags.length ? diags.map(d => `<li class="${d.level}">${d.level === 'error' ? 'Lỗi' : 'Lưu ý'}: ${esc(d.text)}</li>`).join('')
         : '<li class="good">Robot hợp lệ: mọi cổng đã nối, không trùng chân.</li>');
     const cost = r.parts.reduce((s, c) => s + (CATALOG[c.model]?.cost || 0) * (c.count || 1), 0) + 2 * (CATALOG[r.wheels.motor]?.cost || 0);
     $('[data-o="cost"]').textContent = `Điểm linh kiện: ${cost} (thang điểm kiểu Erebus; ngân sách chưa áp dụng)`;
+  }
+
+  /** "May be blocked" notes for ultrasonic sensors with a part of the robot inside their cone (never an error). */
+  function sonarWarnings(r) {
+    const NAME = { line: 'thanh dò line', camera: 'camera' };
+    return sonarShadows(r).filter(x => x.blockers.length).map(x => {
+      const who = x.blockers.map(b => b.kind === 'wheel' ? (b.side > 0 ? 'bánh trái' : 'bánh phải') : b.kind === 'sonar' ? (PART_NAMES[b.id] || b.id).toLowerCase() : NAME[b.kind]);
+      return { level: 'warn', text: `${PART_NAMES[x.id] || x.id} có thể bị ${who.join(', ')} chắn sóng (nằm trong nón sóng 15°, nhìn từ trên). Nếu lắp cùng độ cao, nên đặt siêu âm sát mép xe hoặc lắp cao hơn.` };
+    });
   }
 
   /** Numbers that follow from the geometry, so students see why the dimensions matter. */
@@ -213,8 +225,13 @@ export function mountBuilder(root) {
     g.strokeStyle = '#e67800'; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(cx, cy - tw / 2); g.lineTo(cx, cy + tw / 2); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#e67800'; g.beginPath(); g.arc(cx, cy, 5, 0, Math.PI * 2); g.fill();
     g.strokeStyle = '#555'; g.beginPath(); g.arc(cx + G.casterX * s, cy, 6, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#555'; g.fillText('bánh tự lựa', cx + G.casterX * s - 28, cy + G.width / 2 * s - 8);
-    g.beginPath(); g.moveTo(cx + G.casterX * s, cy + 6); g.lineTo(cx + G.casterX * s, cy + G.width / 2 * s - 20); g.strokeStyle = '#bbb'; g.lineWidth = 1; g.stroke();
+    // cones of the ultrasonic sensors: the part over the robot turns light red when a part of the robot is in it
+    for (const sh of sonarShadows(r)) {
+      if (!sh.cone || !sh.blockers.length) continue;
+      g.fillStyle = 'rgba(229, 57, 53, 0.22)'; g.strokeStyle = 'rgba(229, 57, 53, 0.7)'; g.lineWidth = 1.5;
+      g.beginPath(); sh.cone.forEach(([x, y], i) => (i ? g.lineTo(cx + x * s, cy - y * s) : g.moveTo(cx + x * s, cy - y * s))); g.closePath(); g.fill(); g.stroke();
+    }
+    const eyeLabels = []; // boxes of the eye labels, kept clear by the caster's label
     // parts
     for (const p of r.parts) {
       const fx = cx + (p.forward_mm ?? 0) * s, ly = p.left_mm ?? 0;
@@ -222,7 +239,9 @@ export function mountBuilder(root) {
         for (let i = 0; i < p.count; i++) {
           const y = cy - (ly + ((p.count - 1) / 2 - i) * p.spacing_mm) * s;
           g.fillStyle = '#e53935'; g.beginPath(); g.arc(fx, y, 4, 0, Math.PI * 2); g.fill();
-          g.fillStyle = '#333'; g.fillText(pinOf(r, p.id, `OUT${i}`) || '?', fx + 6, y + 4);
+          const t = pinOf(r, p.id, `OUT${i}`) || '?';
+          g.fillStyle = '#333'; g.fillText(t, fx + 6, y + 4);
+          eyeLabels.push([fx - 5, y - 9, fx + 8 + g.measureText(t).width, y + 6]);
         }
       } else if (p.type === 'ultrasonic') {
         // the sensor board turned to its heading, with the 15° measuring cone
@@ -235,6 +254,14 @@ export function mountBuilder(root) {
       } else if (p.type === 'camera') {
         g.fillStyle = '#00838f'; g.fillRect(fx - 6, cy - ly * s - 6, 12, 12);
       }
+    }
+    // the caster's name: the first place next to it that covers no eye label (it used to sit on "D1")
+    {
+      const t = 'bánh tự lựa', w = g.measureText(t).width, kx = cx + G.casterX * s;
+      const spots = [[kx - w - 10, cy + 4], [kx + 10, cy + 4], [kx - w / 2, cy - 12], [kx - w / 2, cy + 22], [kx - w - 10, cy + 22], [kx - w - 10, cy - 12]];
+      const free = ([x, y]) => x >= 2 && x + w <= c.width - 2 && !eyeLabels.some(([a, b, c2, d]) => x < c2 && x + w > a && y - 10 < d && y + 3 > b);
+      const [lx, ly] = spots.find(free) || spots[0];
+      g.fillStyle = '#555'; g.fillText(t, lx, ly);
     }
     // dimensions
     g.fillStyle = '#1d4f91'; g.strokeStyle = '#1d4f91'; g.lineWidth = 1;

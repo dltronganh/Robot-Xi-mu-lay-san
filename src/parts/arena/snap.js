@@ -8,12 +8,12 @@
 //
 // Kinds of snap, each switched on or off by the student: End (the ends of the pieces already drawn, and the first point
 // of the line being drawn, to close a loop), Angle (steps of 15 degrees, measured from the previous segment like polar
-// tracking, or from the x axis for the first one), Length (steps of 10 mm) and Grid (the hidden grid points). Order
+// tracking, or from the x axis for the first one), Length (steps the user sets, 100 mm unless changed) and Grid (the hidden grid points). Order
 // when several apply: End first (joining lines is what matters most), then Angle with Length (or with the grid step as
 // the length step, so straight lines along the axes still end on the grid), then Grid alone. Shift: no snapping.
 
 export const ANGLE_STEP = 15;  // degrees
-export const LENGTH_STEP = 10; // mm
+export const LENGTH_STEP = 100; // mm, the default of the length snap (the user may set another)
 
 const rad = d => d * Math.PI / 180;
 const deg = r => r * 180 / Math.PI;
@@ -24,7 +24,7 @@ export function wrapDeg(d) { d = ((d % 360) + 360) % 360; return d > 180 ? d - 3
  * Where the next point goes.
  * @param raw [x, y] pointer in mm      @param pen [x, y] the last point placed (null for the first point)
  * @param prevDir heading of the previous segment (radians) or null   @param ends [[x, y], ...] points to snap to
- * @param o {end, angle, length, grid (booleans), gridStep (mm), endTol (mm), free (Shift)}
+ * @param o {end, angle, length, grid (booleans), gridStep (mm), lengthStep (mm, default LENGTH_STEP), endTol (mm), free (Shift)}
  * @returns {x, y, kind: 'end' | 'angle' | 'grid' | 'length' | 'free', len, turn (deg, + = left), dir (deg)}
  */
 export function snapPoint(raw, pen, prevDir, ends, o) {
@@ -47,7 +47,7 @@ export function snapPoint(raw, pen, prevDir, ends, o) {
     }
     if (best) return out(best[0], best[1], 'end');
   }
-  const gridOn = o.grid && o.gridStep > 0;
+  const gridOn = o.grid && o.gridStep > 0, lenStep = o.lengthStep > 0 ? o.lengthStep : LENGTH_STEP;
   if (pen && o.angle) {
     const dx = raw[0] - pen[0], dy = raw[1] - pen[1];
     const base = prevDir === null || prevDir === undefined ? 0 : deg(prevDir);
@@ -55,7 +55,7 @@ export function snapPoint(raw, pen, prevDir, ends, o) {
     const a = rad(base + turn);
     const ux = Math.cos(a), uy = Math.sin(a);
     let len = Math.max(0, dx * ux + dy * uy);
-    const step = o.length ? LENGTH_STEP : gridOn ? o.gridStep : 1;
+    const step = o.length ? lenStep : gridOn ? o.gridStep : 1;
     len = Math.round(len / step) * step;
     // tiny rounding noise of cos / sin is taken away so a line along an axis stays exact
     const x = Math.round((pen[0] + ux * len) * 1000) / 1000, y = Math.round((pen[1] + uy * len) * 1000) / 1000;
@@ -65,7 +65,7 @@ export function snapPoint(raw, pen, prevDir, ends, o) {
   if (pen && o.length) {
     const dx = raw[0] - pen[0], dy = raw[1] - pen[1], L = Math.hypot(dx, dy);
     if (L) {
-      const k = Math.round(L / LENGTH_STEP) * LENGTH_STEP / L;
+      const k = Math.round(L / lenStep) * lenStep / L;
       return out(Math.round((pen[0] + dx * k) * 1000) / 1000, Math.round((pen[1] + dy * k) * 1000) / 1000, 'length');
     }
   }

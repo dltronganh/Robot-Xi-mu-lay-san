@@ -35,7 +35,7 @@ dòng "Sân đã đổi, bấm Chạy để chấm lại". Lúc xe đang chạy 
   - **Rời vạch quá lâu**: xe ở xa mọi vạch hơn 2 giây;
   - **Ra khỏi sân**;
   - **Hết giờ**: chạy đủ **giới hạn thời gian** (mặc định 3 phút, ghi "Hết giờ (đủ 3 phút)") mà chưa chạm đích (nếu xe đứng yên thì có
-    thêm "xe đứng yên từ giây …"). Đổi giới hạn: nút **Đổi** cạnh "Giới hạn thời gian" dưới nút Chạy; tick **Không giới hạn** thì xe chạy
+    thêm "xe đứng yên từ giây …"). Đổi giới hạn: bấm vào dòng **Giới hạn thời gian ⌄** dưới nút Chạy (bấm lần nữa để đóng); tick **Không giới hạn** thì xe chạy
     tới khi chạm đích, hỏng, hoặc bạn bấm Dừng;
   - **Lỗi khi chạy code**, **Lỗi dịch code**.
 

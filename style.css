@@ -244,6 +244,11 @@ canvas.field.panning { cursor: grabbing !important; }
 
 /* result: completed or not, and the time; a note when the track has no finish line */
 .kpis.two { grid-template-columns: repeat(2, 1fr); }
+.limit-toggle { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 0; min-height: 36px;
+  text-align: left; font-weight: 400; }
+.limit-toggle svg { flex: none; transition: transform .15s ease; }
+.limit-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .limit-toggle svg { transition: none; } }
 .limit-box { padding: 4px 8px; background: var(--panel-2); border-radius: 6px; }
 .limit-box[hidden] { display: none; }
 .limit-box input[type="number"] { width: 4.5em; }
@@ -290,6 +295,11 @@ button.snap[aria-pressed="false"] { color: var(--muted); }
 .snaprow { background: var(--panel-2); border-radius: var(--radius-s); padding: 4px 8px; margin: 0 0 8px; }
 .snaprow[hidden] { display: none; }
 .snaprow .grid-step select { min-height: 30px; font-size: 13px; }
+.snaprow .len-pair { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.snaprow .len-step { display: inline-flex; align-items: center; gap: 4px; }
+.snaprow .len-step input { width: 4.6em; min-height: 30px; }
+.snap-help { flex-basis: 100%; margin: 2px 0 0; color: var(--ink); font-size: 13px; line-height: 1.45; }
+.snap-help[hidden] { display: none; }
 .toolbar .cell-size { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
 .cell-size input[type="number"] { width: 3.9em; }
 .cell-size .lbl { white-space: nowrap; }

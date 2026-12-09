@@ -12,6 +12,7 @@
 // board pin), so the two halves of the workshop each edit their own half.
 
 import { CATALOG } from '../devices/catalog.js';
+import { PI, sincos } from '../core/dmath.js';
 
 export const ROBOT_FORMAT = 'robot-v2';
 
@@ -180,4 +181,68 @@ export function upgradeRobot(doc) {
     battery: doc.drive.battery === 6 ? { type: '4xAA-alkaline' } : { type: 'fixed', fixed_voltage_v: doc.drive.battery },
     parts, wires,
   };
+}
+
+// ---------- ultrasonic sensors the robot's own parts may block ----------
+// Seen from above, each HC-SR04 sends a cone of about 15 degrees (datasheet "measuring angle 15°"). The part of that
+// cone that is still over the robot (from the sensor to where its axis leaves the robot's outline) must be clear:
+// a line-sensor bar, a wheel, the camera or another ultrasonic in it may block the sound. Heights are not in the
+// robot document, so this can only say "may": a sensor mounted higher than the part clears it.
+
+const SONAR_HALF_CONE = 7.5 * PI / 180;
+const HALF_BAR = 4;            // mm: half depth of the line-sensor bar around its eyes (drawn eye size)
+const HALF_TYRE = 3;           // mm: a wheel is taken as a thin band at its centre plane (tyre width is not in the document)
+const SONAR_BOARD = [5, 22.5]; // mm: half depth and half width of an HC-SR04 board (45 x 20 mm board, drawn thin)
+const HALF_CAMERA = 6;         // mm: half size of the camera board as drawn
+
+/** Rectangle (corners in order) centred at (x, y), half sizes hx (along a) and hy, turned by a (radians). */
+function box(x, y, hx, hy, a = 0) {
+  const [s, c] = sincos(a);
+  return [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
+}
+/** Convex polygons a and b overlap with some area (separating axis test; touching does not count). */
+function convexOverlap(a, b) {
+  for (const P of [a, b]) {
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const nx = P[j][1] - P[i][1], ny = P[i][0] - P[j][0];
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (const [x, y] of a) { const d = x * nx + y * ny; if (d < a0) a0 = d; if (d > a1) a1 = d; }
+      for (const [x, y] of b) { const d = x * nx + y * ny; if (d < b0) b0 = d; if (d > b1) b1 = d; }
+      if (a1 <= b0 || b1 <= a0) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * For each ultrasonic sensor: the cone over the robot (a triangle in robot mm, x forward from the axle, y to the left)
+ * and the parts inside it. Returns [{ id, cone: [[x, y] x 3] | null, blockers: [{ id, kind, side? }] }].
+ */
+export function sonarShadows(robot) {
+  const g = geometry(robot), out = [];
+  const ymax = Math.max(g.width / 2, g.trackWidth / 2 + HALF_TYRE);
+  // the parts that may stand in a cone, as convex outlines in robot mm
+  const things = [];
+  for (const side of [1, -1]) things.push({ id: side > 0 ? 'wheelL' : 'wheelR', kind: 'wheel', side, poly: box(0, side * g.trackWidth / 2, g.wheelDiameter / 2, HALF_TYRE) });
+  for (const p of robot.parts || []) {
+    const x = p.forward_mm ?? 0, y = p.left_mm ?? 0;
+    if (p.type === 'ir-array') things.push({ id: p.id, kind: 'line', poly: box(x, y, HALF_BAR, (p.count - 1) / 2 * p.spacing_mm + HALF_BAR) });
+    else if (p.type === 'camera') things.push({ id: p.id, kind: 'camera', poly: box(x, y, HALF_CAMERA, HALF_CAMERA) });
+    else if (p.type === 'ultrasonic') things.push({ id: p.id, kind: 'sonar', poly: box(x, y, SONAR_BOARD[0], SONAR_BOARD[1], (p.angle_deg ?? 0) * PI / 180) });
+  }
+  for (const p of robot.parts || []) {
+    if (p.type !== 'ultrasonic') continue;
+    const x = p.forward_mm ?? 0, y = p.left_mm ?? 0, a = (p.angle_deg ?? 0) * PI / 180, [s, c] = sincos(a);
+    // how far the axis runs over the robot: to where it leaves the outline (body, wheels included)
+    let L = Infinity;
+    if (c > 1e-9) L = Math.min(L, (g.front - x) / c); else if (c < -1e-9) L = Math.min(L, (-g.back - x) / c);
+    if (s > 1e-9) L = Math.min(L, (ymax - y) / s); else if (s < -1e-9) L = Math.min(L, (-ymax - y) / s);
+    const inside = x > -g.back && x < g.front && y > -ymax && y < ymax;
+    if (!inside || !(L > 1)) { out.push({ id: p.id, cone: null, blockers: [] }); continue; }
+    const [hs, hc] = sincos(SONAR_HALF_CONE), side = L * hs / hc; // half width of the cone at distance L
+    const cone = [[x, y], [x + L * c - side * s, y + L * s + side * c], [x + L * c + side * s, y + L * s - side * c]];
+    const blockers = things.filter(t => t.id !== p.id && convexOverlap(cone, t.poly)).map(({ id, kind, side: sd }) => (sd ? { id, kind, side: sd } : { id, kind }));
+    out.push({ id: p.id, cone, blockers });
+  }
+  return out;
 }

@@ -19,7 +19,7 @@ import { LAMP_KIND_LIST, newLamp } from '../../doc/track.js';
 import { eraseSegment, erasePiece, segStarts, segEnd, vertices, moveVertex, bulgeThrough, arcMiddle, setBulge, patchShape, boxHandles, dragBox } from '../../doc/track-edit.js';
 import { lampLevel, LAMP_KINDS, flattenTrack, flattenPiece, LineIndex, pieceEnd, arcGeometry, gridCell } from '../../core/track.js';
 import { luxText, forgetLines, cubicMinRadius } from './render.js';
-import { snapPoint, typedPoint, tangentArc } from './snap.js';
+import { snapPoint, typedPoint, tangentArc, LENGTH_STEP } from './snap.js';
 import { icon } from '../../ui/icons.js';
 
 const MODEL_LABELS = {
@@ -42,8 +42,8 @@ const DRAW_MODES = [
 const SNAPS = [
   { key: 'end', text: 'Đầu mút', title: 'Bắt vào đầu và cuối các vạch đã vẽ (để nối liền, khép vòng)' },
   { key: 'angle', text: 'Góc 15°', title: 'Góc quay mỗi 15°, đo từ đoạn trước' },
-  { key: 'length', text: 'Độ dài 10 mm', title: 'Độ dài đoạn thẳng tròn 10 mm' },
-  { key: 'grid', text: 'Ô', title: 'Bắt vào ô của lưới ẩn (cỡ ô chọn ngay bên cạnh; lưới ẩn không vẽ lên sân)' },
+  { key: 'length', text: 'Độ dài', title: 'Độ dài đoạn thẳng tròn theo bước ở ô bên cạnh (mm)' },
+  { key: 'grid', text: 'Ô', title: 'Bắt vào lưới (cỡ ô chọn ngay bên cạnh); khi bật, lưới hiện mờ trên sân lúc làm sân' },
 ];
 const SNAP_KEY = 'mo-phong-robot:snaps';
 // Line thickness choices (mm), shown as drawn lines like an office program's line weight list. 19 mm = 3/4 inch tape.
@@ -60,7 +60,7 @@ const FLOORS = {
   white: { ir: 0.95, color: '#ffffff' },
   black: { ir: 0.05, color: '#111111' }, // black mat: infrared reflectance assumed like black ink
 };
-const KIND_TEXT = { end: 'đầu mút', angle: 'góc 15°', grid: 'ô ẩn', length: 'độ dài', free: 'tự do', typed: 'số gõ vào' }; // snap grid choices, mm (0 = off)
+const KIND_TEXT = { end: 'đầu mút', angle: 'góc 15°', grid: 'ô ẩn', length: 'bắt độ dài', free: 'tự do', typed: 'số gõ vào' }; // snap grid choices, mm (0 = off)
 const TEST_TRACKS = [['goc-vuong', 'góc vuông'], ['goc-nhon', 'góc nhọn'], ['net-dut', 'nét đứt và khe'], ['san-anh-ve', 'góc gấp, xe đặt lệch 30°']];
 
 /** "Đèn 2", "Vật cản 3": the number at the end of the id (the id itself, e.g. "lamp2", stays in the file). */
@@ -180,9 +180,18 @@ export function mountArena(root) {
       </div>
       <div class="toolbar small snaprow" data-o="snaprow">
         <span class="tgroup snaps" role="group" aria-labelledby="ar-snap-l"><span class="lbl" id="ar-snap-l">${icon('magnet')}Bắt điểm</span>
-          ${SNAPS.map(k => `<button type="button" class="mini snap" data-snap="${k.key}" aria-pressed="false" title="${k.title}">${k.text}</button>`).join('')}
-          <label class="grid-step" title="Cỡ ô của lưới ẩn"><span class="sr">Cỡ ô lưới</span><select data-k="gridstep">${[10, 20, 50, 100].map(g => `<option value="${g}">${g} mm</option>`).join('')}</select></label>
+          ${SNAPS.map(k => {
+            const b = `<button type="button" class="mini snap" data-snap="${k.key}" aria-pressed="false" title="${k.title}">${k.text}</button>`;
+            // the length button and its step box stay together (they never wrap apart on a phone)
+            return k.key !== 'length' ? b : `<span class="len-pair">${b}<label class="len-step" title="Bước độ dài khi bật Độ dài (mm, số nguyên)"><span class="sr">Bước độ dài</span><input data-k="lenstep" type="number" min="1" max="5000" step="1" inputmode="numeric"> mm</label></span>`;
+          }).join('')}
+          <label class="grid-step" title="Cỡ ô của lưới bắt điểm"><span class="sr">Cỡ ô lưới</span><select data-k="gridstep">${[10, 20, 50, 100].map(g => `<option value="${g}">${g} mm</option>`).join('')}</select></label>
         </span>
+        <button type="button" class="mini hint-more" data-act="snaphelp" aria-expanded="false" aria-controls="ar-snaphelp" title="Bắt điểm là gì?">${icon('circle-help')}<span class="sr">Bắt điểm là gì?</span></button>
+        <p class="snap-help" id="ar-snaphelp" hidden>Bắt điểm làm điểm bạn bấm tự dính vào chỗ gần nhất cho thẳng, khít, số tròn.
+          <b>Đầu mút</b>: dính vào đầu một vạch có sẵn (hiện ô vuông cam). <b>Góc 15°</b>: hướng tròn từng 15° so với đoạn trước
+          (hiện tia nét đứt). <b>Độ dài</b>: độ dài tròn theo bước ở ô bên cạnh (mặc định 100 mm). <b>Ô</b>: dính vào lưới, lưới hiện mờ trên sân khi nút bật.
+          Giữ Shift: tự do, không bắt.</p>
       </div>
       <div class="hint-row"><p class="hint field-hint" data-o="hint"></p><button type="button" class="mini hint-more" data-act="hintmore" aria-expanded="false" aria-controls="ar-hint2" title="Thêm hướng dẫn cho công cụ này">${icon('circle-help')}<span class="sr">Thêm hướng dẫn</span></button></div>
       <p class="hint hint2" id="ar-hint2" data-o="hint2" hidden></p>
@@ -213,10 +222,7 @@ export function mountArena(root) {
           <label>Tốc độ <select data-k="speed"><option value="1">×1</option><option value="4">×4</option><option value="max">nhanh nhất</option></select></label>
           <label>Số ngẫu nhiên (seed) <input data-k="seed" type="number" step="1" title="Cùng số = chạy lại y hệt (cùng nhiễu, cùng kết quả)"></label>
         </div>
-        <div class="row limit-row">
-          <span>Giới hạn thời gian: <b data-o="limit">3 phút</b></span>
-          <button type="button" class="mini" data-act="limitedit" aria-expanded="false" aria-controls="ar-limit">Đổi</button>
-        </div>
+        <button type="button" class="limit-toggle" data-act="limitedit" aria-expanded="false" aria-controls="ar-limit"><span>Giới hạn thời gian: <b data-o="limit">3 phút</b></span>${icon('chevron-down')}</button>
         <div class="row limit-box" id="ar-limit" role="group" aria-label="Giới hạn thời gian một lượt chạy" hidden>
           <label>Phút <input data-k="lmin" type="number" min="0" max="600" step="1" inputmode="numeric"></label>
           <label>Giây <input data-k="lsec" type="number" min="0" max="59" step="1" inputmode="numeric"></label>
@@ -388,7 +394,9 @@ export function mountArena(root) {
   function draw() {
     view.bg = getComputedStyle(root).getPropertyValue('--panel-2').trim() || '#eef0ec'; // margin follows light / dark
     if (drag || chain) forgetLines(state.track); // the track is being changed in place while drawing
-    view.drawTrack(state.track, { selected: sel, hover, finishOn: tool === 'finish' });
+    // the snap grid shows faintly while the field is being made with "Ô" on; never over a running robot
+    const snapGrid = !running && snaps.grid && gridStep > 0 ? gridStep : 0;
+    view.drawTrack(state.track, { selected: sel, hover, finishOn: tool === 'finish', snapGrid });
     // Before a run (or while placing it) the real-size robot stands on the start pose; during a run, the live pose.
     const placing = tool === 'start' && !running && !(frame && frame.t > 0);
     if (frame && !placing) view.drawRobot(state.robot, frame);
@@ -715,6 +723,8 @@ export function mountArena(root) {
     if (open) (val('lnone').checked ? val('lnone') : val('lmin')).focus();
   };
   val('lmin').onchange = val('lsec').onchange = () => setLimit(typedLimit());
+  // the value on the row follows the boxes while typing, so it reads right once the box is closed again
+  val('lmin').oninput = val('lsec').oninput = () => { out('limit').textContent = limitText(typedLimit()); };
   val('lnone').onchange = () => setLimit(val('lnone').checked ? null : typedLimit());
 
   function setSim(patch) {
@@ -870,6 +880,10 @@ export function mountArena(root) {
   // The grid is not drawn (on purpose: a clean field); a small mark shows the snapped point while drawing. The step is a
   // setting of this browser (not of the track), chosen in the field menu: 10 / 20 / 50 / 100 mm or off.
   const GRID_KEY = 'mo-phong-robot:grid-mm';
+  // the length snap's step: typed by the user (whole mm, at least 1), kept in this browser
+  const LEN_KEY = 'mo-phong-robot:length-step-mm';
+  const lenStepOf = v => { v = Math.round(Number(v)); return v >= 1 && v <= 5000 ? v : LENGTH_STEP; };
+  let lengthStep = (() => { try { return lenStepOf(localStorage.getItem(LEN_KEY) ?? LENGTH_STEP); } catch { return LENGTH_STEP; } })();
   let gridStep = (() => { const v = Number(localStorage.getItem(GRID_KEY) ?? 10); return [0, 10, 20, 50, 100].includes(v) ? v : 10; })();
   const snaps = (() => { try { return { end: true, angle: true, length: false, grid: true, ...JSON.parse(localStorage.getItem(SNAP_KEY) || '{}') }; } catch { return { end: true, angle: true, length: false, grid: true }; } })();
   const gridOn = e => gridStep > 0 && snaps.grid && !e?.shiftKey;
@@ -944,7 +958,14 @@ export function mountArena(root) {
     root.querySelectorAll('[data-snap]').forEach(b => b.setAttribute('aria-pressed', String(!!snaps[b.dataset.snap])));
     val('gridstep').value = String(gridStep);
     val('gridstep').disabled = !snaps.grid;
+    val('lenstep').value = String(lengthStep);
+    val('lenstep').disabled = !snaps.length;
   }
+  val('lenstep').onchange = () => {
+    lengthStep = lenStepOf(val('lenstep').value);
+    try { localStorage.setItem(LEN_KEY, String(lengthStep)); } catch { /* storage may be blocked */ }
+    syncSnaps(); draw();
+  };
   val('gridstep').onchange = () => {
     gridStep = Number(val('gridstep').value) || 10;
     try { localStorage.setItem(GRID_KEY, String(gridStep)); } catch { /* storage may be blocked */ }
@@ -992,7 +1013,7 @@ export function mountArena(root) {
       if (shape.kind === 'circle') angle = false;
     }
     const r = snapPoint([x, y], pen, before, snapEnds(t), {
-      end: snaps.end, angle, length: snaps.length, grid: snaps.grid, gridStep,
+      end: snaps.end, angle, length: snaps.length, lengthStep, grid: snaps.grid, gridStep,
       endTol: END_TOL_PX / view.scale, free: !!e?.shiftKey,
     });
     // a press in the grey margin around the field lands on the field's edge
@@ -1103,7 +1124,7 @@ export function mountArena(root) {
   function shapeParts(p) {
     const s0 = shape.pts[0];
     if (shape.kind === 'circle') {
-      const step = snaps.length ? 10 : (snaps.grid && gridStep) ? gridStep : 1;
+      const step = snaps.length ? lengthStep : (snaps.grid && gridStep) ? gridStep : 1;
       const r = Math.max(step, Math.round(Math.hypot(p[0] - s0[0], p[1] - s0[1]) / step) * step);
       return { circle: { center: [s0[0], s0[1]], r_mm: r } };
     }
@@ -1239,11 +1260,15 @@ export function mountArena(root) {
       const len = ty.len ? `${ty.len}${cur('len')}` : `${Math.round(h.len || 0)}${cur('len')}`;
       const turnVal = ty.ang ? ty.ang : h.turn === null || h.turn === undefined ? Math.round(h.dir || 0) : Math.round(h.turn);
       const turn = chain.before === null ? `Hướng ${turnVal}${cur('ang')}°` : `Quay ${turnVal > 0 && !ty.ang ? '+' : ''}${turnVal}${cur('ang')}°`;
-      if (drawMode === 'line') text = `Dài ${len} mm · ${turn} · ${KIND_TEXT[h.kind]}`;
-      else if (drawMode === 'arc') text = (chain.before === null ? `Đoạn đầu là đoạn thẳng (từ điểm thứ hai mới nối cong) · Dài ${len} mm` : nx ? `Cung nối tiếp` : 'Cung quay gần trọn vòng') + `${extra} · ${KIND_TEXT[h.kind]}`;
-      else text = (chain.bend ? 'Bấm điểm cuối của đường cong' : 'Bấm điểm uốn') + `${extra} · ${KIND_TEXT[h.kind]}`;
+      const lenSnap = h.kind === 'angle' && snaps.length && !ty.len ? ` · bắt ${lengthStep} mm` : '';
+      const kindText = h.kind === 'length' ? `bắt ${lengthStep} mm` : KIND_TEXT[h.kind];
+      if (drawMode === 'line') text = `Dài ${len} mm · ${turn} · ${kindText}${lenSnap}`;
+      else if (drawMode === 'arc') text = (chain.before === null ? `Đoạn đầu là đoạn thẳng (từ điểm thứ hai mới nối cong) · Dài ${len} mm` : nx ? `Cung nối tiếp` : 'Cung quay gần trọn vòng') + `${extra} · ${kindText}`;
+      else text = (chain.bend ? 'Bấm điểm cuối của đường cong' : 'Bấm điểm uốn') + `${extra} · ${kindText}`;
       // a second line says how to finish: the stroke goes on press after press until the user ends it
-      text += coarse.matches ? '\nXong nét: chạm đúp, hoặc nút Xong nét' : '\nXong nét: Enter hoặc bấm đúp';
+      // (a chain always holds at least its first point, so there is always one to take back; a touch screen has the
+      // "Lùi điểm" button instead of a right press)
+      text += coarse.matches ? '\nXong nét: chạm đúp, hoặc nút Xong nét' : '\nXong nét: Enter hoặc bấm đúp\nLùi điểm: chuột phải hoặc Backspace';
     } else if (shape) {
       const parts = shapeParts([h.x, h.y]), piece = { ...parts, width: st.width, ink: st.ink, style: 'solid' };
       for (const run of flattenPiece(piece)) view.previewPath(run.pts.map(P), w, st.style === 'none' ? 'solid' : st.style);
@@ -1257,9 +1282,12 @@ export function mountArena(root) {
       text = { line: 'Bấm để đặt điểm đầu', arc: 'Bấm để đặt điểm đầu (bấm ở ô đỏ để nối cong từ vạch có sẵn)', curve: 'Bấm để đặt điểm đầu',
         circle: 'Bấm để đặt tâm', grid: 'Bấm để đặt góc lưới' }[drawMode] + ` · ${KIND_TEXT[h.kind]}`;
     }
-    view.snapMark(mx, my, h.kind !== 'free');
+    // the angle snap shows the heading it holds as a ray from the last point
+    const pen = chain ? (chain.bend || chain.pen) : shape?.pts.at(-1);
+    if (h.kind === 'angle' && pen) { const [ax, ay] = P(pen); view.angleRay(ax, ay, mx, my); }
+    view.snapMark(mx, my, h.kind !== 'free', h.kind);
     if (coarse.matches) view.bubble(text, view.cssW / 2, 6, 'top'); else view.bubble(text, h.px + 16, h.py + 18);
-    out('measure').textContent = text.replace('\n', '. ');
+    out('measure').textContent = text.replaceAll('\n', '. ');
   }
 
   // ---------- eraser: a segment, a whole piece, or a thing on the field; one undo step each ----------
@@ -1271,6 +1299,9 @@ export function mountArena(root) {
   // the second line of the hint (shortcuts and details) opens on demand: a tooltip alone is out of reach by touch
   $('[data-act="hintmore"]').onclick = (ev) => {
     const open = out('hint2').hidden; out('hint2').hidden = !open; ev.currentTarget.setAttribute('aria-expanded', String(open));
+  };
+  $('[data-act="snaphelp"]').onclick = (ev) => {
+    const box = $('#ar-snaphelp'), open = box.hidden; box.hidden = !open; ev.currentTarget.setAttribute('aria-expanded', String(open));
   };
   // phone: the options and snapping rows fold away behind one button, so the field shows on the first screen
   $('[data-act="optstoggle"]').onclick = (ev) => {
@@ -1877,7 +1908,10 @@ export function mountArena(root) {
     }
     $('[data-run="step"]').disabled = running;
     syncUndo();
+    // the field shows other things while running (no snap grid, no handles): redraw when that switches
+    if (running !== drawnRunning) { drawnRunning = running; draw(); }
   }
+  let drawnRunning = false;
   $('[data-run="toggle"]').onclick = () => {
     if (running) { sim.pause(); running = false; syncRun(); return; }
     if (chain || shape) finishChain();

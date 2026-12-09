@@ -71,8 +71,8 @@ Trang **chưa có** chấm thi đấu (điểm qua cổng, nhánh, luật thi): 
 - Bài làm tự lưu trong trình duyệt của từng máy. Phòng máy dùng chung, hoặc cửa sổ ẩn danh, thì nhắc học sinh **Lưu sân vào máy** và
   chép code ra tệp trước khi về.
 - Nhiều học sinh cùng mở trang không ảnh hưởng nhau: mọi thứ chạy trên máy của từng em.
-- Hết giới hạn thời gian (mặc định 3 phút) mà xe chưa chạm đích thì lượt chạy dừng với lý do **Hết giờ**. Đổi giới hạn bằng nút **Đổi**
-  cạnh "Giới hạn thời gian" dưới nút Chạy (số phút, số giây, hoặc **Không giới hạn**); giới hạn lưu theo máy, không nằm trong tệp sân.
+- Hết giới hạn thời gian (mặc định 3 phút) mà xe chưa chạm đích thì lượt chạy dừng với lý do **Hết giờ**. Đổi giới hạn: bấm vào dòng
+  **Giới hạn thời gian ⌄** dưới nút Chạy (số phút, số giây, hoặc **Không giới hạn**); giới hạn lưu theo máy, không nằm trong tệp sân.
 
 ## Đọc tiếp
 

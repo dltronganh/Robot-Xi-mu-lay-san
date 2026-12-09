@@ -56,6 +56,13 @@ const LAMP_SHORT = { led: 'LED', fluorescent: 'huá»³nh quang', incandescent: 'sá
 export const luxText = L => (L.lux === undefined ? '? lux' : `${Math.round(L.lux).toLocaleString('vi-VN')} lux`);
 const SEL = '#b35c00';
 const SNAP = '#7b3fb8'; // snapped point mark (purple) // selection colour (matches --focus in style.css)
+const END_MARK = '#ff8f00'; // line end the next point joins (amber, seen on white and black floors)
+const MIN_GRID_PX = 8;      // grid lines closer than this on screen are not drawn
+/** True for a dark floor colour (#rrggbb): the grid is drawn light on it. */
+function isDark(c) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c || '');
+  return !!m && (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) < 96;
+}
 
 export class View {
   constructor(canvas) {
@@ -107,13 +114,14 @@ export class View {
   /** CSS pixel -> world mm */
   world(px, py) { return [(px - this.ox) / this.scale, this.h - (py - this.oy) / this.scale]; }
 
-  drawTrack(track, { showGaps = true, selected = null, hover = null, finishOn = false } = {}) {
+  drawTrack(track, { showGaps = true, selected = null, hover = null, finishOn = false, snapGrid = 0 } = {}) {
     const g = this.ctx, s = this.scale;
     g.save();
     g.fillStyle = this.bg || '#eef0ec'; g.fillRect(0, 0, this.canvas.width, this.canvas.height);
     const [x0, y0] = this.px(0, track.size.h);
     g.fillStyle = track.floor.color || '#fff';
     g.fillRect(x0, y0, track.size.w * s, track.size.h * s);
+    if (snapGrid > 0) this.snapGrid(track, snapGrid);
     // light zones
     const isSel = (kind, i) => selected && selected.kind === kind && selected.i === i;
     (track.lights || []).forEach((L, i) => {
@@ -225,13 +233,56 @@ export class View {
   }
 
   /** Mark on the grid point a stroke will end on (purple ring; a plain dot when the grid is off: Shift held). */
-  snapMark(x, y, snapped) {
+  snapMark(x, y, snapped, kind = '') {
     const g = this.ctx;
     g.save();
+    if (kind === 'end') { // "joins here": a bright square around the line end the point will land on
+      g.lineWidth = 4; g.strokeStyle = 'rgba(255, 255, 255, 0.9)'; g.strokeRect(x - 9, y - 9, 18, 18);
+      g.lineWidth = 2.5; g.strokeStyle = END_MARK; g.strokeRect(x - 9, y - 9, 18, 18);
+    }
     g.strokeStyle = SNAP; g.fillStyle = SNAP; g.lineWidth = 2;
     g.beginPath();
     if (snapped) { g.arc(x, y, 6, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill(); }
     else { g.arc(x, y, 3, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+  }
+
+  /**
+   * The snap grid, faint behind everything (like the visible grid of PCB tools: fine lines, and a stronger line every
+   * 5 cells). Only lines at least MIN_GRID_PX apart are drawn: zoomed out, the fine lines go and the strong ones stay.
+   */
+  snapGrid(track, step) {
+    const g = this.ctx, s = this.scale, W = track.size.w, H = track.size.h;
+    const dark = isDark(track.floor?.color);
+    const fine = dark ? 'rgba(170, 200, 255, 0.13)' : 'rgba(30, 70, 140, 0.10)';
+    const strong = dark ? 'rgba(170, 200, 255, 0.28)' : 'rgba(30, 70, 140, 0.24)';
+    const k = [1, 5, 25, 125].find(m => step * m * s >= MIN_GRID_PX);
+    if (!k) return;
+    const d = step * k, [x0, y0] = this.px(0, H), [x1, y1] = this.px(W, 0);
+    // only what the window shows (a zoomed-in field is far larger than the canvas)
+    const [wa, wb] = [this.world(0, this.cssH), this.world(this.cssW, 0)];
+    const i0 = Math.max(0, Math.floor(wa[0] / d)), i1 = Math.min(Math.floor(W / d), Math.ceil(wb[0] / d));
+    const j0 = Math.max(0, Math.floor(wa[1] / d)), j1 = Math.min(Math.floor(H / d), Math.ceil(wb[1] / d));
+    g.save(); g.lineWidth = 1;
+    const lines = (isStrong) => {
+      g.beginPath();
+      for (let i = i0; i <= i1; i++) { if ((k > 1 || i % 5 === 0) !== isStrong) continue; const x = Math.round(this.px(i * d, 0)[0]) + 0.5; g.moveTo(x, y0); g.lineTo(x, y1); }
+      for (let j = j0; j <= j1; j++) { if ((k > 1 || j % 5 === 0) !== isStrong) continue; const y = Math.round(this.px(0, j * d)[1]) + 0.5; g.moveTo(x0, y); g.lineTo(x1, y); }
+      g.strokeStyle = isStrong ? strong : fine; g.stroke();
+    };
+    if (k === 1) lines(false);
+    lines(true);
+    g.restore();
+  }
+
+  /** The heading the angle snap holds: a faint dashed ray from the pen through the point, out to the field's edge. */
+  angleRay(ax, ay, bx, by) {
+    const L = Math.hypot(bx - ax, by - ay);
+    if (L < 1) return;
+    const g = this.ctx, far = Math.hypot(this.cssW, this.cssH), ux = (bx - ax) / L, uy = (by - ay) / L;
+    g.save(); this.clipField();
+    g.setLineDash([6, 6]); g.lineWidth = 1.5; g.strokeStyle = 'rgba(124, 77, 255, 0.45)';
+    g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + ux * far, ay + uy * far); g.stroke();
     g.restore();
   }
 

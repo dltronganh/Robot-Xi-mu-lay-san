@@ -55,6 +55,12 @@ Thử: kéo **Khoảng cách hai bánh** từ nhỏ sang lớn và xem "Quay t�
 Nhiều siêu âm bắn cùng lúc sẽ **nghe nhầm** tiếng vọng của nhau (từ mức mô phỏng 1), như ngoài đời. Trong code, đo lần lượt, mỗi lần
 cách nhau 60 ms (xem code mẫu **Đo siêu âm**).
 
+**Siêu âm bị chính xe chắn.** Nhìn từ trên, nếu trong hình quạt đo (15°) của một siêu âm, từ mắt siêu âm tới mép xe, có thanh dò line,
+bánh xe, camera hay siêu âm khác, thì phần quạt đó tô **đỏ nhạt** và dưới hình hiện dòng "Siêu âm … có thể bị … chắn sóng". Ngoài đời
+còn tuỳ độ cao lắp: siêu âm lắp cao hơn bộ phận kia thì sóng đi phía trên. Cách sửa: đặt siêu âm sát mép xe (ví dụ mép trước), hoặc lắp
+cao hơn. Đây chỉ là cảnh báo, xe vẫn chạy được; mô phỏng hiện chưa cho bộ phận của xe chắn sóng thật.
+
+
 Gắn thêm linh kiện thì dây được **tự nối** vào chân còn trống. Xem và sửa ở [Xưởng · Điện](xuong-dien.md).
 
 ## 6. Kiểm tra và lưu robot
