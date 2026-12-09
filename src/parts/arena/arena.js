@@ -14,6 +14,9 @@ import { LEVELS, MODELS, resolveFidelity } from '../../core/fidelity.js';
 import { CATALOG } from '../../devices/catalog.js';
 import { rangeField, bindRange, ICONS, menuButton, linePic, rovingToolbar } from '../../app/ui.js';
 import { History } from '../../app/history.js';
+import { LAMP_KIND_LIST, newLamp } from '../../doc/track.js';
+import { lampLevel, LAMP_KINDS, projectOnRoute, buildRoute } from '../../core/track.js';
+import { luxText } from './render.js';
 import { icon } from '../../ui/icons.js';
 
 const MODEL_LABELS = {
@@ -23,10 +26,11 @@ const MODEL_LABELS = {
 };
 
 // Test tracks for line followers: file name in examples/tracks/, menu text
+const GRID_STEPS = [10, 20, 50, 100, 0]; // snap grid choices, mm (0 = off)
 const TEST_TRACKS = [['goc-vuong', 'góc vuông'], ['goc-nhon', 'góc nhọn'], ['net-dut', 'nét đứt và khe'], ['san-anh-ve', 'góc gấp, xe đặt lệch 30°']];
 
 const REASONS = {
-  finished: 'Về đích', 'off-line': 'Rời vạch quá lâu', 'out-of-field': 'Ra khỏi sân', timeout: 'Hết giờ',
+  finished: 'Chạm đích', 'off-line': 'Rời vạch quá lâu', 'out-of-field': 'Ra khỏi sân', timeout: 'Hết giờ',
   'runtime-error': 'Lỗi khi chạy code', 'compile-error': 'Lỗi dịch code', running: 'Đang chạy',
 };
 
@@ -38,6 +42,7 @@ export function mountArena(root) {
         <div class="seg tools" role="group" aria-label="Công cụ">
           <button type="button" data-tool="draw" class="tool">${icon('pencil')}<span class="long">Vẽ đường</span><span class="short">Vẽ</span></button>
           <button type="button" data-tool="start" class="tool">${icon('car')}<span class="long">Xe xuất phát</span><span class="short">Xe</span></button>
+          <button type="button" data-tool="finish" class="tool">${icon('flag')}<span>Đích</span></button>
           <button type="button" data-tool="obstacle" class="tool">${icon('box')}<span>Vật cản</span></button>
           <button type="button" data-tool="lamp" class="tool">${icon('lightbulb')}<span>Đèn</span></button>
         </div>
@@ -66,14 +71,27 @@ export function mountArena(root) {
         <button type="button" class="mini" data-rot="-15">${icon('rotate-ccw')}Xoay trái 15°</button>
         <button type="button" class="mini" data-rot="15">${icon('rotate-ccw', { flip: true })}Xoay phải 15°</button>
       </div>
+      <div class="toolbar small opts" data-ctx="finish" hidden>
+        <span data-o="finfo" aria-live="polite"></span>
+        <label>Bề ngang vạch <input data-k="flen" type="number" min="60" max="1000" step="10"> mm</label>
+        <button type="button" class="mini" data-frot="-15">${icon('rotate-ccw')}Xoay trái 15°</button>
+        <button type="button" class="mini" data-frot="15">${icon('rotate-ccw', { flip: true })}Xoay phải 15°</button>
+        <button type="button" class="mini danger" data-act="delfinish">${icon('trash-2')}Xoá đích</button>
+      </div>
       <div class="toolbar small opts" data-ctx="item" hidden>
         <span data-o="selinfo" aria-live="polite"></span>
         <button type="button" class="mini danger" data-act="delsel" hidden>${icon('trash-2')}<span data-o="delname">Xoá vật cản này</span></button>
+        <span class="tgroup lamp-opts" data-o="lampopts" hidden>
+          <label>Loại đèn <select data-k="lkind">${LAMP_KIND_LIST.map(k => `<option value="${k.kind}">${k.label}</option>`).join('')}</select></label>
+          <label title="Độ rọi trên sàn, đo bằng máy đo lux. Phòng học khoảng 300–500 lux; dưới đèn bàn 1.000–2.000 lux; nắng chiếu qua cửa sổ hàng chục nghìn lux.">Độ sáng trên sàn <input data-k="llux" type="number" min="0" max="120000" step="50"> lux</label>
+          <span data-o="lampir"></span>
+        </span>
         <button type="button" class="mini" data-act="additem">${icon('plus')}<span data-o="addname">Thêm vật cản giữa sân</span></button>
         <label class="opts-end"><span data-o="listname">Danh sách vật cản</span> <select data-k="pick"></select></label>
       </div>
       </div>
       <p class="hint field-hint" data-o="hint"></p>
+      <p class="sr" data-o="measure" aria-live="off"></p>
       <div class="field-wrap">
         <canvas class="field" tabindex="0" aria-label="Sân mô phỏng nhìn từ trên xuống. Khi đang chọn đèn, vật cản hoặc xe: phím mũi tên để dời, Delete để xoá, Q và E để xoay xe. Ctrl+Z hoàn tác."></canvas>
         <div class="zoom-ctl" role="group" aria-label="Phóng to, thu nhỏ sân">
@@ -94,6 +112,7 @@ export function mountArena(root) {
           <button data-run="stop" title="Dừng hẳn, đưa xe về vạch xuất phát (giữ kết quả lần vừa chạy)">${ICONS.stop}<span>Dừng</span></button>
           <button data-run="step" title="Chạy thêm 10 ms rồi tạm dừng">${ICONS.step}<span>+10 ms</span></button>
         </div>
+        <p class="warn-note" data-o="nofinish" role="status" hidden>${icon('flag')}<span>Sân chưa có đích: xe vẫn chạy để thử code, nhưng không tính hoàn thành. Đặt đích bằng công cụ <b>Đích</b>.</span></p>
         <div class="row">
           <label>Tốc độ <select data-k="speed"><option value="1">×1</option><option value="4">×4</option><option value="max">nhanh nhất</option></select></label>
           <label>Số ngẫu nhiên (seed) <input data-k="seed" type="number" step="1" title="Cùng số = chạy lại y hệt (cùng nhiễu, cùng kết quả)"></label>
@@ -101,10 +120,9 @@ export function mountArena(root) {
       </section>
       <section class="result" aria-live="polite">
         <h2>Kết quả</h2>
-        <div class="kpis">
-          <div><span class="k">Về đích</span><span class="v" data-o="done">–</span></div>
+        <div class="kpis two">
+          <div><span class="k">Hoàn thành</span><span class="v" data-o="done">–</span></div>
           <div><span class="k">Thời gian</span><span class="v" data-o="time">–</span></div>
-          <div><span class="k">Quãng đường</span><span class="v" data-o="pct">–</span></div>
         </div>
         <p class="note" data-o="reason"></p>
         <details class="tech" data-o="techbox" hidden><summary>Chi tiết kỹ thuật</summary><p class="small" data-o="tech"></p></details>
@@ -174,7 +192,7 @@ export function mountArena(root) {
   function loadSession(keep = false) {
     if (!keep) {
       serial = ''; out('serial').textContent = '';
-      ['done', 'time', 'pct'].forEach(k => (out(k).textContent = '–')); out('reason').textContent = ''; out('techbox').hidden = true;
+      ['done', 'time'].forEach(k => (out(k).textContent = '–')); out('reason').textContent = ''; out('techbox').hidden = true;
       out('done').className = 'v';
     }
     frame = null; done = false;
@@ -183,7 +201,6 @@ export function mountArena(root) {
   function showLive() {
     if (!frame) return;
     out('time').textContent = frame.t.toFixed(2) + ' s';
-    out('pct').textContent = frame.progress.toFixed(1) + ' %';
     out('eyes').innerHTML = frame.eyes.map((e, i) =>
       `<div class="eye" title="mắt ${i}"><div class="bar" style="height:${Math.min(100, e.signal * 100).toFixed(0)}%"></div><span>${e.value > 0.5 && e.value <= 1 ? 1 : e.value <= 0.5 ? 0 : e.value.toFixed(1) + 'V'}</span></div>`).join('');
     // one reading per ultrasonic sensor; "nghe nhầm" when it took another sensor's echo (crosstalk)
@@ -209,11 +226,11 @@ export function mountArena(root) {
   }
   function showResult(r) {
     showLive();
-    out('done').textContent = r.completed ? 'Có' : 'Chưa';
-    out('done').className = 'v ' + (r.completed ? 'good' : 'bad');
+    // only completed / not completed (the % of the route is not shown); no finish line: a trial run, neither
+    out('done').textContent = !r.hasFinish ? 'Chạy thử' : r.completed ? 'Có' : 'Không';
+    out('done').className = 'v ' + (!r.hasFinish ? '' : r.completed ? 'good' : 'bad');
     out('time').textContent = r.time_s != null ? r.time_s.toFixed(3) + ' s' : `– (chạy ${r.metrics.simTime_s.toFixed(1)} s)`;
-    out('pct').textContent = r.completionPct.toFixed(1) + ' %';
-    out('reason').textContent = `${REASONS[r.reason] || r.reason}${r.error ? `: ${r.error.message} (dòng ${r.error.line})` : ''}. `
+    out('reason').textContent = (r.hasFinish ? '' : 'Sân chưa có đích, không tính hoàn thành. Dừng vì: ') + `${REASONS[r.reason] || r.reason}${r.error ? `: ${r.error.message} (dòng ${r.error.line})` : ''}. `
       + (r.models.battery ? `Pin ${r.battery.start_pct} % → ${r.battery.end_pct.toFixed(2)} % (${r.battery.end_volts} V) · ` : '')
       + `Lệch vạch trung bình ${r.metrics.meanOffset_mm} mm · mất vạch ${r.metrics.lineLost} lần`
       + (r.warnings.length ? ` · Cảnh báo: ${r.warnings.join('; ')}` : '');
@@ -223,14 +240,15 @@ export function mountArena(root) {
 
   // ---------- drawing ----------
   function draw() {
-    view.drawTrack(state.track, { selected: sel, hover });
+    view.drawTrack(state.track, { selected: sel, hover, finishOn: tool === 'finish' });
     // Before a run (or while placing it) the real-size robot stands on the start pose; during a run, the live pose.
     const placing = tool === 'start' && !running && !(frame && frame.t > 0);
     if (frame && !placing) view.drawRobot(state.robot, frame);
     else view.drawRobotAt(state.robot, startPose(), { handle: placing });
+    if (drag?.kind === 'stroke' && drag.ptr) drawMeasure(drag);
   }
   const startPose = () => { const s = state.track.start || { x: 0, y: 0 }; return { x: s.x, y: s.y, theta: (s.theta || 0) * Math.PI / 180 }; };
-  // ---------- size and zoom (G-12): the whole field always fits the window, true to scale ----------
+  // ---------- size and zoom: the whole field always fits the window, true to scale ----------
   // On a wide screen the field is as tall as the window allows (no page scroll to see its lower half) and the side
   // panel scrolls on its own beside it; on a narrow screen (one column) the field fits the width and never takes
   // more than most of the window's height. Zoom and pan only change the view, never the documents.
@@ -251,7 +269,12 @@ export function mountArena(root) {
     }
     view.fit(state.track, maxH); syncZoom(); draw();
   }
-  new ResizeObserver(refit).observe($('.field-wrap'));
+  // also when the rows above the field change height (an options row with more fields, a two-line hint)
+  const sizeWatch = new ResizeObserver(refit);
+  // (every block above the field: the toolbar grows when the web font arrives, an options row when a lamp is picked)
+  sizeWatch.observe($('.field-wrap'));
+  for (const el of $('.field-wrap').parentElement.children) if (el !== $('.field-wrap')) sizeWatch.observe(el);
+  document.fonts?.ready.then(refit);
   addEventListener('resize', refit);
   wide.addEventListener('change', refit);
 
@@ -356,6 +379,7 @@ export function mountArena(root) {
     start: ['Kéo thân xe để dời, kéo chấm tròn ở mũi xe để xoay.', 'Xoay bắt góc mỗi 15°, giữ Shift để xoay tự do. Bấm chỗ khác trên sân để đưa xe tới đó. Bàn phím: mũi tên dời, Q / E xoay.'],
     obstacle: ['Kéo ở chỗ trống để thêm vật cản. Bấm vào vật cản để chọn, kéo để dời.', 'Xoá: bấm × cạnh vật đang chọn hoặc phím Delete.'],
     lamp: ['Bấm chỗ trống để thêm đèn. Bấm vào đèn để chọn, kéo để dời.', 'Xoá: bấm × cạnh đèn đang chọn hoặc phím Delete.'],
+    finish: ['Bấm lên đường để đặt đích: vạch tự nằm cắt ngang đường. Kéo để dời.', 'Mỗi sân một đích; xe chạm vạch là về đích. Chưa đặt đích thì về đích khi đi hết đường. Bàn phím: mũi tên dời, Q / E xoay, Delete xoá.'],
   };
   function showHint() {
     const h = out('hint');
@@ -371,12 +395,14 @@ export function mountArena(root) {
     $('[data-ctx="draw"]').hidden = name !== 'draw';
     $('[data-ctx="start"]').hidden = name !== 'start';
     $('[data-ctx="item"]').hidden = !['lamp', 'obstacle'].includes(name);
+    $('[data-ctx="finish"]').hidden = name !== 'finish';
+    out('lampopts').hidden = name !== 'lamp';
     if (name === 'lamp' || name === 'obstacle') {
       const what = name === 'lamp' ? 'đèn' : 'vật cản';
       out('addname').textContent = `Thêm ${what} giữa sân`;
       out('listname').textContent = `Danh sách ${what}`;
     }
-    canvas.style.cursor = ['lamp', 'obstacle', 'start'].includes(name) ? 'pointer' : 'crosshair';
+    canvas.style.cursor = ['lamp', 'obstacle', 'start', 'finish'].includes(name) ? 'pointer' : 'crosshair';
     showHint();
     syncSel(); draw();
   }
@@ -395,10 +421,19 @@ export function mountArena(root) {
   const fieldMenu = menuButton({
     items: [{ value: 'reset', text: 'Về sân mẫu', icon: 'refresh-ccw' },
       ...TEST_TRACKS.map(([k, text]) => ({ value: 'test:' + k, text: 'Sân thử: ' + text, icon: 'map' })),
-      { value: 'export', text: 'Lưu sân vào máy', icon: 'download' }, { value: 'import', text: 'Mở sân từ máy…', icon: 'folder-open' }],
+      { value: 'export', text: 'Lưu sân vào máy', icon: 'download' }, { value: 'import', text: 'Mở sân từ máy…', icon: 'folder-open' },
+      ...GRID_STEPS.map(g => ({ value: 'grid:' + g, text: g ? `Bắt điểm vào lưới ${g} mm` : 'Không bắt điểm vào lưới' }))],
     label: 'Sân: về sân mẫu, sân thử, lưu, mở', faceHtml: `${icon('map')}<span class="long">Sân</span>`,
   });
   $('[data-slot="fieldmenu"]').replaceWith(fieldMenu.el);
+  // the snap grid choices are one radio group inside the action menu (APG: menuitemradio + aria-checked)
+  function syncGridMenu() {
+    GRID_STEPS.forEach((g, k) => {
+      const li = fieldMenu.item('grid:' + g);
+      li.setAttribute('role', 'menuitemradio'); li.setAttribute('aria-checked', String(g === gridStep));
+      li.classList.toggle('menu-sep', k === 0);
+    });
+  }
   fieldMenu.button.title = 'Sân: về sân mẫu, sân thử, lưu, mở';
   const val = k => $(`[data-k="${k}"]`);
   function syncInputs() {
@@ -467,6 +502,7 @@ export function mountArena(root) {
     }
     if (tool !== 'obstacle') { const i = hitItem(t, 'obstacle', x, y); if (i >= 0) return { kind: 'obstacle', i }; }
     if (tool !== 'start' && t.start && view.robotHit(state.robot, startPose(), x, y)) return { kind: 'start' };
+    if (tool !== 'finish' && t.finish && view.finishHit(t.finish, x, y)) return { kind: 'finish' };
     return null;
   }
   function deleteSel() {
@@ -480,7 +516,7 @@ export function mountArena(root) {
   function syncSel() {
     const item = sel && listOf(state.track, sel.kind)[sel.i];
     if (sel && !item) sel = null;
-    const name = sel ? (sel.kind === 'lamp' ? `đèn ${item.id || sel.i + 1}${item.flicker ? ' (nhấp nháy 100 Hz)' : ''}` : `vật cản ${item.id || sel.i + 1}`) : '';
+    const name = sel ? (sel.kind === 'lamp' ? `đèn ${item.id || sel.i + 1}` : `vật cản ${item.id || sel.i + 1}`) : '';
     out('selinfo').textContent = sel ? `Đang chọn: ${name}` : '';
     $('[data-act="delsel"]').hidden = !sel;
     if (sel) out('delname').textContent = sel.kind === 'lamp' ? 'Xoá đèn này' : 'Xoá vật cản này';
@@ -489,6 +525,8 @@ export function mountArena(root) {
       val('pick').innerHTML = `<option value="">(chưa chọn)</option>` + items.map((it, i) =>
         `<option value="${i}"${sel && sel.i === i ? ' selected' : ''}>${tool === 'lamp' ? 'đèn' : 'vật cản'} ${it.id || i + 1}</option>`).join('');
     }
+    syncLamp(sel && sel.kind === 'lamp' ? item : null);
+    syncFinish();
     const s = state.track.start || { x: 0, y: 0, theta: 0 };
     val('sx').value = s.x; val('sy').value = s.y; val('sth').value = s.theta || 0;
   }
@@ -503,17 +541,125 @@ export function mountArena(root) {
     commit(t);
   }
 
+  // ---------- lamp kind and light, finish line ----------
+  let lampKind = 'incandescent'; // kind given to the next new lamp: the last kind picked
+  function syncLamp(L) {
+    const k = L ? L.kind : lampKind;
+    val('lkind').value = k || 'incandescent';
+    val('llux').value = L ? (L.lux ?? '') : (LAMP_KIND_LIST.find(e => e.kind === k)?.lux ?? '');
+    val('llux').disabled = !L; val('lkind').title = L ? '' : 'Loại đèn cho đèn thêm tiếp theo';
+    const ir = L ? lampLevel(L) : 0;
+    out('lampir').textContent = !L ? 'Chọn một đèn để chỉnh.'
+      : L.kind === 'led' ? 'Đèn LED gần như không có hồng ngoại: mắt dò không bị ảnh hưởng.'
+      : `Mắt dò nhận thêm hồng ngoại ${ir.toLocaleString('vi-VN', { maximumFractionDigits: 3 })} (giả định, xem hướng dẫn).`;
+  }
+  function editLamp(patch) {
+    if (!sel || sel.kind !== 'lamp') return;
+    const t = clone(state.track), L = t.lights[sel.i];
+    Object.assign(L, patch);
+    commit(t);
+  }
+  val('lkind').onchange = () => {
+    lampKind = val('lkind').value;
+    if (!sel || sel.kind !== 'lamp') { syncLamp(null); return; }
+    // a new kind brings that kind's typical light and flicker; the student then sets the lux they measured
+    const k = LAMP_KIND_LIST.find(e => e.kind === lampKind);
+    editLamp({ kind: lampKind, lux: k.lux, flicker: LAMP_KINDS[lampKind].flicker });
+  };
+  val('llux').onchange = () => {
+    const v = Math.max(0, Math.min(120000, Math.round(Number(val('llux').value) || 0)));
+    editLamp({ lux: v });
+  };
+  /**
+   * Finish at (x, y): on the route when the point is near it (the line lies across the way, its centre on the route),
+   * otherwise where clicked, keeping its turn. Shift keeps the point exactly where the pointer is.
+   */
+  function placeFinish(t, x, y, free = false) {
+    const old = t.finish || { length: 240, depth: 40, theta: 0 };
+    const f = { ...old, x: clampX(free ? x : snapE(x)), y: clampY(free ? y : snapE(y)) };
+    if (!free && t.route.strokes.length) {
+      const r = buildRoute(t);
+      if (r.pts.length > 1) {
+        const p = projectOnRoute(r, x, y, 0, Infinity);
+        if (p.dist <= 60) {
+          let i = 0; while (i < r.pts.length - 2 && r.s[i + 1] < p.s) i++;
+          const a = r.pts[i], b = r.pts[i + 1], L = r.s[i + 1] - r.s[i], k = L ? (p.s - r.s[i]) / L : 0;
+          f.x = Math.round(a[0] + (b[0] - a[0]) * k); f.y = Math.round(a[1] + (b[1] - a[1]) * k);
+          f.theta = normDeg(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI);
+        }
+      }
+    }
+    return f;
+  }
+  function setFinish(patch) { const t = clone(state.track); if (!t.finish) return; Object.assign(t.finish, patch); commit(t); }
+  function removeFinish() {
+    if (!state.track.finish) return;
+    const t = clone(state.track); delete t.finish; commit(t);
+    toast('Đã xoá đích: xe về đích khi đi hết đường.');
+  }
+  function syncFinish() {
+    const f = state.track.finish;
+    out('nofinish').hidden = !!f; // a track without a finish line still runs, as a trial
+    out('finfo').textContent = f ? `Đích ở x ${f.x}, y ${f.y} mm, hướng ${f.theta || 0}°.` : 'Chưa có đích: xe về đích khi đi hết đường. Bấm lên đường để đặt.';
+    val('flen').value = f ? (f.length || 240) : '';
+    val('flen').disabled = !f;
+    root.querySelectorAll('[data-frot], [data-act="delfinish"]').forEach(b => { b.disabled = !f; });
+  }
+  val('flen').onchange = () => setFinish({ length: Math.max(60, Math.min(1000, Math.round(Number(val('flen').value) || 240))) });
+  root.querySelectorAll('[data-frot]').forEach(b => b.onclick = () => setFinish({ theta: normDeg((state.track.finish?.theta || 0) - Number(b.dataset.frot)) }));
+  $('[data-act="delfinish"]').onclick = removeFinish;
+
+  // ---------- hidden snap grid: everything put on the field lands on a grid point (Shift: free) ----------
+  // The grid is not drawn (on purpose: a clean field); a small mark shows the snapped point while drawing. The step is a
+  // setting of this browser (not of the track), chosen in the field menu: 10 / 20 / 50 / 100 mm or off.
+  const GRID_KEY = 'mo-phong-robot:grid-mm';
+  let gridStep = (() => { const v = Number(localStorage.getItem(GRID_KEY) ?? 10); return [0, 10, 20, 50, 100].includes(v) ? v : 10; })();
+  const gridOn = e => gridStep > 0 && !e?.shiftKey;
+  function snapE(v, e) { return gridOn(e) ? Math.round(v / gridStep) * gridStep : Math.round(v); }
+
+  /** Direction (radians) of the last segment of a stroke, or null. */
+  function lastDir(st) {
+    const pts = st?.points || [];
+    for (let i = pts.length - 1; i > 0; i--) {
+      const [a, b] = [pts[i - 1], pts[i]];
+      if (a[0] !== b[0] || a[1] !== b[1]) return Math.atan2(b[1] - a[1], b[0] - a[0]);
+    }
+    return null;
+  }
+  const coarse = matchMedia('(pointer: coarse)');
+  /**
+   * Measuring bubble while drawing: length of this stroke (mm), and how much it turns from the line before it
+   * (degrees, + = to the left); the first line gives its heading instead. Next to the pointer; on a touch screen at the
+   * top of the field, so the finger does not hide it. A small mark shows the grid point the stroke will end on.
+   */
+  function drawMeasure(d) {
+    const pts = d.t.route.strokes.at(-1).points, p = d.ptr;
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const [x0, y0] = pts[0], lastP = pts.at(-1);
+    len += Math.hypot(p.gx - lastP[0], p.gy - lastP[1]);
+    const dir = Math.atan2(p.gy - y0, p.gx - x0);
+    const deg = a => Math.round(((a * 180 / Math.PI) % 360 + 540) % 360 - 180);
+    const turn = d.before === null ? `Hướng ${deg(dir)}°` : `Quay ${deg(dir - d.before) > 0 ? '+' : ''}${deg(dir - d.before)}°`;
+    const text = `Dài ${Math.round(len)} mm · ${turn}` + (p.snap ? ` · lưới ${gridStep} mm` : ' · tự do');
+    const [mx, my] = view.px(p.gx, p.gy);
+    view.snapMark(mx, my, p.snap);
+    if (coarse.matches) view.bubble(text, view.cssW / 2, 6, 'top');
+    else view.bubble(text, p.px + 16, p.py + 18);
+    out('measure').textContent = text;
+  }
+
   let drag = null;
   canvas.style.touchAction = 'none';
   const at = (e) => {
     const r = canvas.getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;
     const [x, y] = view.world(px, py).map(v => Math.round(v));
-    return { x, y, px, py };
+    return { x, y, px, py, gx: snapE(x, e), gy: snapE(y, e) };
   };
   canvas.addEventListener('pointerdown', (e) => {
     if (running || e.button !== 0) return;
-    const { x, y, px, py } = at(e);
+    const { x, y, px, py, gx, gy } = at(e);
     const t = clone(state.track);
     // Click straight on a thing to pick it, whatever tool is on (not while drawing: lines may cross lamps and boxes).
     if (tool !== 'draw' && !hitDelete(px, py)) {
@@ -521,6 +667,7 @@ export function mountArena(root) {
       if (other) {
         setTool(other.kind);
         if (other.kind === 'start') { const s = t.start; drag = { kind: 'move-start', t, dx: s.x - x, dy: s.y - y }; }
+        else if (other.kind === 'finish') drag = { kind: 'move-finish', t, dx: t.finish.x - x, dy: t.finish.y - y };
         else { sel = { kind: other.kind, i: other.i }; drag = { kind: 'move-item', t, x, y, orig: clone(listOf(t, other.kind)[other.i]), moved: false }; }
         canvas.setPointerCapture(e.pointerId);
         state.track = drag.t; syncSel(); draw();
@@ -529,17 +676,20 @@ export function mountArena(root) {
     }
     if (tool === 'draw') {
       const last = t.route.strokes.at(-1)?.points.at(-1);
-      const st = { style: lineStyle, width: Number(val('width').value) || 20, ink: val('ink').value, points: last ? [last.slice(), [x, y]] : [[x, y]] };
+      const st = { style: lineStyle, width: Number(val('width').value) || 20, ink: val('ink').value, points: last ? [last.slice(), [gx, gy]] : [[gx, gy]] };
       if (lineStyle === 'dashed') Object.assign(st, { dash: 40, gap: 30 });
       t.route.strokes.push(st);
-      drag = { kind: 'stroke', t };
+      drag = { kind: 'stroke', t, ptr: { px, py, gx, gy, snap: gridOn(e) }, before: t.route.strokes.length > 1 ? lastDir(t.route.strokes.at(-2)) : null };
     } else if (tool === 'start') {
       const s = t.start || (t.start = { x, y, theta: 0 });
       const pose = startPose();
       const [hx, hy] = view.rotateHandle(state.robot, pose);
       if (pxDist(px, py, hx, hy) <= 16) drag = { kind: 'rotate', t };
       else if (view.robotHit(state.robot, pose, x, y)) drag = { kind: 'move-start', t, dx: s.x - x, dy: s.y - y };
-      else { s.x = clampX(x); s.y = clampY(y); drag = { kind: 'move-start', t, dx: 0, dy: 0 }; }
+      else { s.x = clampX(gx); s.y = clampY(gy); drag = { kind: 'move-start', t, dx: 0, dy: 0 }; }
+    } else if (tool === 'finish') {
+      if (t.finish && view.finishHit(t.finish, x, y)) drag = { kind: 'move-finish', t, dx: t.finish.x - x, dy: t.finish.y - y };
+      else { t.finish = placeFinish(t, x, y); drag = { kind: 'move-finish', t, dx: 0, dy: 0 }; }
     } else if (tool === 'lamp' || tool === 'obstacle') {
       if (hitDelete(px, py)) { deleteSel(); return; }
       const i = hitItem(t, tool, x, y, px, py);
@@ -549,22 +699,22 @@ export function mountArena(root) {
       } else if (tool === 'lamp') {
         const ids = new Set(t.lights?.map(L => L.id));
         let n = (t.lights?.length || 0) + 1; while (ids.has('lamp' + n)) n++;
-        listOf(t, 'lamp').push({ id: 'lamp' + n, x, y, r: 200, level: 0.1, flicker: 0.3 });
+        listOf(t, 'lamp').push(newLamp('lamp' + n, gx, gy, lampKind));
         sel = { kind: 'lamp', i: t.lights.length - 1 };
         drag = { kind: 'move-item', t, x, y, orig: clone(t.lights.at(-1)), moved: true };
       } else {
         const ids = new Set(t.obstacles?.map(o => o.id));
         let n = (t.obstacles?.length || 0) + 1; while (ids.has('box' + n)) n++;
-        listOf(t, 'obstacle').push({ id: 'box' + n, points: [[x, y], [x, y], [x, y], [x, y]], height: 150, material: 'hard' });
+        listOf(t, 'obstacle').push({ id: 'box' + n, points: [[gx, gy], [gx, gy], [gx, gy], [gx, gy]], height: 150, material: 'hard' });
         sel = null;
-        drag = { kind: 'obstacle', t, x, y };
+        drag = { kind: 'obstacle', t, x: gx, y: gy };
       }
     }
     canvas.setPointerCapture(e.pointerId);
     state.track = drag.t; syncSel(); draw();
   });
   canvas.addEventListener('pointermove', (e) => {
-    const { x, y, px, py } = at(e);
+    const { x, y, px, py, gx, gy } = at(e);
     if (!drag) {
       // hover: show a lamp's label only when pointed at, so overlapping lamps do not clutter the field
       if (tool === 'lamp' || tool === 'obstacle') {
@@ -580,29 +730,42 @@ export function mountArena(root) {
     if (drag.kind === 'stroke') {
       const pts = t.route.strokes.at(-1).points;
       const p = pts.at(-1);
+      // free hand: samples in between stay where the hand went (snapping them would make stairs on slanted lines);
+      // the two ends land on the grid (the first at the press, the last at the release)
       if (Math.hypot(x - p[0], y - p[1]) >= 10) pts.push([x, y]); // one point per >= 10 mm
+      drag.ptr = { px, py, gx, gy, snap: gridOn(e) };
     } else if (drag.kind === 'rotate') {
       let deg = Math.atan2(y - t.start.y, x - t.start.x) * 180 / Math.PI;
       deg = e.shiftKey ? Math.round(deg) : Math.round(deg / 15) * 15;
       t.start.theta = normDeg(deg);
     } else if (drag.kind === 'move-start') {
-      t.start.x = clampX(x + drag.dx); t.start.y = clampY(y + drag.dy);
+      t.start.x = clampX(snapE(x + drag.dx, e)); t.start.y = clampY(snapE(y + drag.dy, e));
+    } else if (drag.kind === 'move-finish') {
+      t.finish = placeFinish(t, x + drag.dx, y + drag.dy, e.shiftKey);
     } else if (drag.kind === 'move-item') {
-      const dx = x - drag.x, dy = y - drag.y;
-      if (Math.abs(dx) + Math.abs(dy) > 0) drag.moved = true;
       const item = listOf(t, sel.kind)[sel.i], o = drag.orig;
+      // a lamp's centre lands on the grid; a box moves by whole grid steps (so a box on the grid stays on it)
+      const dx = sel.kind === 'lamp' ? snapE(o.x + x - drag.x, e) - o.x : snapE(x - drag.x, e);
+      const dy = sel.kind === 'lamp' ? snapE(o.y + y - drag.y, e) - o.y : snapE(y - drag.y, e);
+      if (Math.abs(dx) + Math.abs(dy) > 0) drag.moved = true;
       if (sel.kind === 'lamp') { item.x = clampX(o.x + dx); item.y = clampY(o.y + dy); }
       else item.points = o.points.map(([px0, py0]) => [px0 + dx, py0 + dy]);
     } else if (drag.kind === 'obstacle') {
       const ob = t.obstacles.at(-1); const x0 = drag.x, y0 = drag.y;
-      ob.points = [[x0, y0], [x, y0], [x, y], [x0, y]];
+      ob.points = [[x0, y0], [gx, y0], [gx, gy], [x0, gy]];
     }
-    if (drag.kind === 'move-start' || drag.kind === 'rotate') syncSel();
+    if (drag.kind === 'move-start' || drag.kind === 'rotate' || drag.kind === 'move-finish') syncSel();
     draw();
   });
-  const end = () => {
+  const end = (e) => {
     if (!drag) return;
     const t = drag.t;
+    if (drag.kind === 'stroke' && e.type === 'pointerup') {
+      // the last point lands on the grid point under the release
+      const { gx, gy } = at(e), pts = t.route.strokes.at(-1).points, p = pts.at(-1);
+      if (pts.length > 1 && Math.hypot(gx - p[0], gy - p[1]) < 10) pts[pts.length - 1] = [gx, gy];
+      else if (gx !== p[0] || gy !== p[1]) pts.push([gx, gy]);
+    }
     if (drag.kind === 'obstacle') {
       const ob = t.obstacles.at(-1);
       const [a, , c] = ob.points;
@@ -627,6 +790,15 @@ export function mountArena(root) {
       if (d) { e.preventDefault(); setStart({ x: s.x + d[0], y: s.y + d[1] }); }
       else if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); setStart({ theta: (s.theta || 0) + 15 }); }
       else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setStart({ theta: (s.theta || 0) - 15 }); }
+      return;
+    }
+    if (tool === 'finish') {
+      const f = state.track.finish;
+      if (!f) return;
+      if (d) { e.preventDefault(); setFinish({ x: clampX(f.x + d[0]), y: clampY(f.y + d[1]) }); }
+      else if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); setFinish({ theta: normDeg((f.theta || 0) + 15) }); }
+      else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setFinish({ theta: normDeg((f.theta || 0) - 15) }); }
+      else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeFinish(); }
       return;
     }
     if (!sel) return;
@@ -710,7 +882,7 @@ export function mountArena(root) {
     const t = clone(state.track), cx = Math.round(t.size.w / 2), cy = Math.round(t.size.h / 2);
     if (tool === 'lamp') {
       const ids = new Set(t.lights?.map(L => L.id)); let n = (t.lights?.length || 0) + 1; while (ids.has('lamp' + n)) n++;
-      listOf(t, 'lamp').push({ id: 'lamp' + n, x: cx, y: cy, r: 200, level: 0.1, flicker: 0.3 });
+      listOf(t, 'lamp').push(newLamp('lamp' + n, cx, cy, lampKind));
       sel = { kind: 'lamp', i: t.lights.length - 1 };
     } else {
       const ids = new Set(t.obstacles?.map(o => o.id)); let n = (t.obstacles?.length || 0) + 1; while (ids.has('box' + n)) n++;
@@ -737,6 +909,11 @@ export function mountArena(root) {
         const t = await (await fetch(`examples/tracks/${v.slice(5)}.json`)).json();
         sel = null; commit(t); toast(`Đã mở ${t.name.replace(/^Sân thử: /, 'sân thử ')}.`);
       } catch { toast('Không mở được sân thử.'); }
+    } else if (v.startsWith('grid:')) {
+      gridStep = Number(v.slice(5));
+      try { localStorage.setItem(GRID_KEY, String(gridStep)); } catch { /* storage may be blocked */ }
+      syncGridMenu();
+      toast(gridStep ? `Vẽ và đặt đồ vật sẽ bắt vào lưới ${gridStep} mm (giữ Shift để đặt tự do).` : 'Đã tắt bắt điểm vào lưới.');
     } else if (v === 'export') exportDoc('track');
     else if (v === 'import') $('[data-io="import"]').click();
   });
@@ -800,6 +977,7 @@ export function mountArena(root) {
   toolbar = rovingToolbar($('.main-tools'));
   syncInputs();
   setTool('draw');
+  syncGridMenu();
   syncUndo();
   syncRun();
   refit();

@@ -12,7 +12,7 @@ Mô phỏng robot chạy ngay trong trình duyệt: miễn phí, mở, không c�
 ## Ba phần
 
 - **1 · Code**: viết code kiểu Arduino (C) cho bo Uno, có hai bài dò line mẫu (cơ bản và nâng cao) để so sánh.
-- **2 · Sân**: vẽ đường (liền, đứt, khe), đặt xe, vật cản, đèn; chọn mức mô phỏng từ "lý tưởng" tới "gần thật" (nhiễu cảm biến,
+- **2 · Sân**: vẽ đường (liền, đứt, khe; bắt điểm vào lưới, có số đo khi vẽ), đặt xe, vạch đích, vật cản, đèn (loại đèn và lux); chọn mức mô phỏng từ "lý tưởng" tới "gần thật" (nhiễu cảm biến,
   linh kiện lệch nhau, bánh trượt, pin yếu); bấm **Chạy** và xem kết quả.
 - **3 · Xưởng**: chỉnh kích thước xe, bánh, motor, pin, số mắt dò line, gắn tới ba cảm biến siêu âm; nối dây trên sơ đồ bo Arduino.
   Bảng dây dùng được để lắp robot thật.
@@ -23,7 +23,7 @@ Mô phỏng robot chạy ngay trong trình duyệt: miễn phí, mở, không c�
 2. Tab **2 · Sân** → nút **Sân** → **Sân thử: góc vuông**.
 3. Tab **1 · Code** → **Code mẫu** → **Dò line nâng cao (PD, góc gấp, khe)**.
 4. Quay lại tab **2 · Sân**, bấm **Chạy** (đổi **Tốc độ** sang **nhanh nhất** nếu muốn).
-5. Xem ô **Kết quả**: **Về đích**, **Thời gian**, **Quãng đường**. Rồi thử lại với **Dò line cơ bản (P)**.
+5. Xem ô **Kết quả**: **Hoàn thành** (xe chạm vạch đích) và **Thời gian**. Rồi thử lại với **Dò line cơ bản (P)**.
 
 Bài làm tự lưu trong trình duyệt. Chi tiết từng nút, ý nghĩa mức mô phỏng, seed và gợi ý bài tập: [HUONG_DAN.md](HUONG_DAN.md).
 

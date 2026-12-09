@@ -69,6 +69,25 @@ export function sincos(x) {
 export function sin(x) { return sincos(x)[0]; }
 export function cos(x) { return sincos(x)[1]; }
 
+/**
+ * atan2(y, x) in (-pi, pi], from + - * / and sqrt only (so every engine gives the same bits). The argument is halved
+ * twice (atan t = 2 atan(t / (1 + sqrt(1 + t^2)))) to |t| <= tan(pi/16), then a Taylor series to t^25.
+ */
+export function atan2(y, x) {
+  if (x === 0 && y === 0) return 0;
+  const ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
+  const swap = ay > ax;
+  let t = swap ? ax / ay : ay / ax; // 0..1
+  for (let i = 0; i < 2; i++) t = t / (1 + sqrt(1 + t * t));
+  const t2 = t * t;
+  let term = t, sum = t;
+  for (let n = 1; n <= 12; n++) { term = -term * t2; sum += term / (2 * n + 1); }
+  let a = 4 * sum;                   // atan of the 0..1 ratio
+  if (swap) a = HALF_PI - a;         // 0..pi/2
+  if (x < 0) a = PI - a;
+  return y < 0 ? -a : a;
+}
+
 /** Wraps an angle to (-pi, pi]. */
 export function wrapAngle(a) { return reduce(a); }
 

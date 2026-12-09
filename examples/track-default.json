@@ -1,5 +1,5 @@
 {
- "format": "track-v1",
+ "format": "track-v2",
  "name": "Sân mẫu: chữ U, nét đứt, khe, cua phải",
  "units": "mm",
  "size": {
@@ -407,11 +407,19 @@
    "x": 1100,
    "y": 250,
    "r": 200,
-   "level": 0.1,
+   "kind": "incandescent",
+   "lux": 2000,
    "flicker": 0.3
   }
  ],
  "ambient": {
   "dc": 0.02
+ },
+ "finish": {
+  "x": 390,
+  "y": 1150,
+  "theta": 90,
+  "length": 240,
+  "depth": 40
  }
 }

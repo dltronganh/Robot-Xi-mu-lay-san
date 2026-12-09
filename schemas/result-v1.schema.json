@@ -6,8 +6,9 @@
  "required": ["format", "completed", "completionPct", "time_s", "reason", "seed", "inputs", "traceHash", "coreVersion"],
  "properties": {
   "format": { "const": "result-v1" },
-  "completed": { "type": "boolean" },
-  "completionPct": { "type": "number", "minimum": 0, "maximum": 100 },
+  "completed": { "type": "boolean", "description": "chạm vạch đích" },
+  "hasFinish": { "type": "boolean", "description": "sân có vạch đích; không có thì là lần chạy thử, không tính hoàn thành" },
+  "completionPct": { "type": "number", "minimum": 0, "maximum": 100, "description": "% tuyến đã đi tới đích; lõi vẫn tính, giao diện không hiện" },
   "time_s": { "type": ["number", "null"], "description": "thời gian mô phỏng tới đích; null nếu không về" },
   "reason": { "enum": ["finished", "off-line", "out-of-field", "timeout", "runtime-error", "compile-error", "running"] },
   "error": { "type": ["object", "null"] },

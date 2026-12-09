@@ -30,17 +30,19 @@ import { Battery } from '../devices/battery.js';
 import { createRuntime } from '../runtime/runtime-api.js';
 import { resolveFidelity } from '../core/fidelity.js';
 import { upgradeRobot, geometry, pinOf, checkRobot } from '../doc/robot.js';
+import { upgradeTrack } from '../doc/track.js';
 
 // 0.2.0: robot-v2 (geometry and wires), simulation levels, slip and battery modules, body-centred collision circle.
-export const CORE_VERSION = '0.2.0';
+export const CORE_VERSION = '0.3.0';
 const DEG = PI / 180;
 const TRACE_EVERY = 20;
 
 export class SimSession {
   /** @param {{track, robot, program, run}} docs */
   constructor(docs) {
-    const { track, program, run } = docs;
+    const { program, run } = docs;
     const robot = upgradeRobot(docs.robot);
+    const track = upgradeTrack(docs.track);
     this.docs = docs;
     this.robot = robot;
     this.dt = (run.dt_ms ?? 1) / 1000;
@@ -88,7 +90,7 @@ export class SimSession {
       const lw = track.route.strokes.find(s => s.style !== 'none')?.width ?? 20;
       scoring.offLineDist = g.width / 2 + lw / 2;
     }
-    this.scorer = new Scorer(this.route, track, scoring);
+    this.scorer = new Scorer(this.route, track, scoring, { back: g.back, front: g.front, width: g.width });
 
     this.runtime = createRuntime(program.language, this.board, rng.child('program'));
     const r = this.runtime.load(program.source);
@@ -202,6 +204,7 @@ export class SimSession {
     return {
       format: 'result-v1',
       completed: s.completed,
+      hasFinish: s.hasFinish, // no finish line: a trial run, neither completed nor failed on the screen
       completionPct: Math.round(s.completionPct * 10) / 10,
       time_s: s.time === null ? null : Math.round(s.time * 1000) / 1000,
       reason: this.endReason ?? (this.done ? s.reason : 'running'),

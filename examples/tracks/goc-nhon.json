@@ -1,5 +1,5 @@
 {
- "format": "track-v1",
+ "format": "track-v2",
  "name": "Sân thử: góc nhọn (quay 110° đến 135°)",
  "units": "mm",
  "size": {
@@ -110,5 +110,12 @@
  "lights": [],
  "ambient": {
   "dc": 0.02
+ },
+ "finish": {
+  "x": 1229.3,
+  "y": 1005.8,
+  "theta": -10,
+  "length": 240,
+  "depth": 40
  }
 }

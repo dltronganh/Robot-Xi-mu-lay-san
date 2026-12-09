@@ -7,7 +7,11 @@
 // Canvas 2D renderer for the field (display only; the simulation never reads pixels from here).
 // World: mm, y up. Canvas: px, y down.
 
-const SEL = '#b35c00'; // selection colour (matches --focus in style.css)
+const LAMP_SHORT = { led: 'LED', fluorescent: 'huỳnh quang', incandescent: 'sợi đốt', halogen: 'halogen', sun: 'nắng' };
+/** Light on the floor as Vietnamese text: "2.000 lux" (old track-v1 lamps have no lux). */
+export const luxText = L => (L.lux === undefined ? '? lux' : `${Math.round(L.lux).toLocaleString('vi-VN')} lux`);
+const SEL = '#b35c00';
+const SNAP = '#7b3fb8'; // snapped point mark (purple) // selection colour (matches --focus in style.css)
 
 export class View {
   constructor(canvas) {
@@ -27,7 +31,7 @@ export class View {
     const dpr = globalThis.devicePixelRatio || 1;
     const cssW = c.clientWidth || 600;
     const fullH = track.size.h * (cssW - 2 * this.pad) / track.size.w + 2 * this.pad;
-    const cssH = Math.round(Math.max(160, Math.min(fullH, maxH)));
+    const cssH = Math.floor(Math.max(160, Math.min(fullH, maxH))); // down: half a pixel too much makes a page scrollbar
     c.style.height = cssH + 'px';
     c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -59,7 +63,7 @@ export class View {
   /** CSS pixel -> world mm */
   world(px, py) { return [(px - this.ox) / this.scale, this.h - (py - this.oy) / this.scale]; }
 
-  drawTrack(track, { showGaps = true, selected = null, hover = null } = {}) {
+  drawTrack(track, { showGaps = true, selected = null, hover = null, finishOn = false } = {}) {
     const g = this.ctx, s = this.scale;
     g.save();
     g.fillStyle = '#eef0ec'; g.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -76,7 +80,7 @@ export class View {
       g.fillStyle = '#8a6200'; g.beginPath(); g.arc(cx, cy, 4.5, 0, Math.PI * 2); g.fill(); // centre: grab here
       // label only for the selected or pointed lamp, so overlapping lamps stay readable
       if (isSel('lamp', i) || (hover && hover.kind === 'lamp' && hover.i === i)) {
-        this.label(`đèn ${L.id || i + 1}${L.flicker ? ' · 100 Hz' : ''}`, cx + 8, cy + 20);
+        this.label(`đèn ${L.id || i + 1} · ${LAMP_SHORT[L.kind] || 'đèn'} · ${luxText(L)}`, cx + 8, cy + 20);
       }
     });
     // route, stroke by stroke; dash phase follows the arc length so the picture matches the sensor image
@@ -96,6 +100,7 @@ export class View {
       g.setLineDash([]);
       for (let i = 1; i < pts.length; i++) sAcc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     }
+    if (track.finish) this.drawFinish(track.finish, finishOn);
     // obstacles
     for (const ob of track.obstacles || []) {
       g.fillStyle = ob.material === 'soft' ? '#c9b8a6' : '#7d8590'; g.strokeStyle = '#3d434b'; g.lineWidth = 1;
@@ -126,6 +131,62 @@ export class View {
     // route end
     const last = track.route.strokes.at(-1)?.points.at(-1);
     if (last) { const [ex, ey] = this.px(last[0], last[1]); g.fillStyle = '#b3261e'; g.fillRect(ex - 5, ey - 5, 10, 10); }
+    g.restore();
+  }
+
+  /**
+   * Finish line: a checkered band across the way, two rows of squares (like a race finish), drawn true to size.
+   * Picture only: the line sensors do not see it (src/core/track.js FloorImage paints the route only).
+   */
+  drawFinish(f, on = false) {
+    const g = this.ctx, s = this.scale;
+    const L = (f.length || 240) * s, D = (f.depth || 40) * s;
+    const [cx, cy] = this.px(f.x, f.y);
+    g.save();
+    g.translate(cx, cy); g.rotate(-(f.theta || 0) * Math.PI / 180);
+    // u (crossing direction) is the canvas x axis now; the band spans v = -L/2..L/2 across
+    const n = Math.max(2, Math.round((f.length || 240) / ((f.depth || 40) / 2))), q = L / n;
+    g.fillStyle = '#fff'; g.fillRect(-D / 2, -L / 2, D, L);
+    g.fillStyle = '#111';
+    for (let j = 0; j < n; j++) for (let k = 0; k < 2; k++) if ((j + k) % 2 === 0) g.fillRect(-D / 2 + k * D / 2, -L / 2 + j * q, D / 2, q);
+    g.strokeStyle = on ? SEL : '#111'; g.lineWidth = on ? 2.5 : 1; g.setLineDash(on ? [6, 4] : []);
+    g.strokeRect(-D / 2 - (on ? 3 : 0), -L / 2 - (on ? 3 : 0), D + (on ? 6 : 0), L + (on ? 6 : 0));
+    g.setLineDash([]);
+    g.restore();
+    if (on) this.label('đích', cx + 10, cy - D);
+  }
+
+  /** Canvas point where the finish line is picked (true inside its band, with some slack for fingers). */
+  finishHit(f, x, y) {
+    const t = (f.theta || 0) * Math.PI / 180, dx = x - f.x, dy = y - f.y;
+    const u = dx * Math.cos(t) + dy * Math.sin(t), v = -dx * Math.sin(t) + dy * Math.cos(t);
+    const slack = 10 / this.scale;
+    return Math.abs(u) <= (f.depth || 40) / 2 + slack && Math.abs(v) <= (f.length || 240) / 2 + slack;
+  }
+
+  /** Mark on the grid point a stroke will end on (purple ring; a plain dot when the grid is off: Shift held). */
+  snapMark(x, y, snapped) {
+    const g = this.ctx;
+    g.save();
+    g.strokeStyle = SNAP; g.fillStyle = SNAP; g.lineWidth = 2;
+    g.beginPath();
+    if (snapped) { g.arc(x, y, 6, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill(); }
+    else { g.arc(x, y, 3, 0, Math.PI * 2); g.fill(); }
+    g.restore();
+  }
+
+  /** Measuring bubble: dark box, light text (readable on white and on black floors). at 'top': centred on x. */
+  bubble(text, x, y, at = 'pointer') {
+    const g = this.ctx;
+    g.save();
+    g.font = '600 13px system-ui';
+    const w = g.measureText(text).width + 14, h = 24;
+    let bx = at === 'top' ? x - w / 2 : x, by = y;
+    bx = Math.max(4, Math.min(this.cssW - w - 4, bx)); by = Math.max(4, Math.min(this.cssH - h - 4, by));
+    g.fillStyle = 'rgba(28, 32, 38, 0.92)';
+    g.beginPath(); g.roundRect ? g.roundRect(bx, by, w, h, 6) : g.rect(bx, by, w, h); g.fill();
+    g.fillStyle = '#fff'; g.textBaseline = 'middle';
+    g.fillText(text, bx + 7, by + h / 2 + 0.5);
     g.restore();
   }
 

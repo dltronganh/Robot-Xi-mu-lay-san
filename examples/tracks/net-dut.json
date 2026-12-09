@@ -1,5 +1,5 @@
 {
- "format": "track-v1",
+ "format": "track-v2",
  "name": "Sân thử: nét đứt và khe, cả gần góc",
  "units": "mm",
  "size": {
@@ -266,5 +266,12 @@
  "lights": [],
  "ambient": {
   "dc": 0.02
+ },
+ "finish": {
+  "x": 1100,
+  "y": 1110,
+  "theta": 0,
+  "length": 240,
+  "depth": 40
  }
 }

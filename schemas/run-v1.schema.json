@@ -47,7 +47,8 @@
      "type": "number"
     },
     "finishTol": {
-     "type": "number"
+     "type": "number",
+     "description": "không còn dùng: về đích chỉ khi chạm vạch đích"
     }
    }
   },

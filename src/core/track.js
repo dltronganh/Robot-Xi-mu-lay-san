@@ -10,7 +10,8 @@
 // The route (where the robot is meant to go, used for scoring) is kept separate from the paint on the floor: a
 // stroke with style "none" is part of the route but leaves no mark (a gap), "dashed" paints only the dash parts.
 
-import { hypot, clamp, sqrt } from './dmath.js';
+import { hypot, clamp, sqrt, sincos, PI } from './dmath.js';
+const abs = Math.abs;
 
 /**
  * Flattens TrackDoc.route.strokes into one polyline with cumulative arc length.
@@ -115,6 +116,32 @@ export class FloorImage {
   }
 }
 
+/**
+ * Lamp kinds: infrared seen by the line sensors per lux of visible light on the floor, in the normalised signal
+ * units of the eyes (1 = a white floor right under the eye). Lux is weighted by the human eye; the sensors see near
+ * infrared (~950 nm), so the same lux gives very different infrared by lamp kind:
+ * - sun: anchor, ASSUMED: sun through a window, ~50 000 lux, = 0.4 (the top of the "room light" slider).
+ * - incandescent / halogen: black body 2800 K / 3000 K vs the sun as a 5800 K black body, near infrared 800-1100 nm
+ *   per lux: 6.25x / 4.9x the sun (Planck law weighted by the CIE V(lambda) curve; see the project notes).
+ * - fluorescent: ~2 % of incandescent, ASSUMED (measured 400-1100 nm irradiance per lux is close to LED, npj
+ *   Heritage Science 2022 table 1; its near-infrared share is not known).
+ * - led: 0, white LEDs have no significant near infrared (TI app note SBAA615).
+ * flicker: depth of the 100 Hz flicker given to a new lamp of this kind (mains 50 Hz x 2; magnetic ballast 20-45 %,
+ * US DOE flicker review). The core keeps each lamp's own flicker value; the screen does not show it.
+ */
+export const LAMP_KINDS = {
+  led: { irPerLux: 0, flicker: 0.3 },
+  fluorescent: { irPerLux: 1e-6, flicker: 0.3 },
+  halogen: { irPerLux: 4e-5, flicker: 0.3 },
+  incandescent: { irPerLux: 5e-5, flicker: 0.3 },
+  sun: { irPerLux: 8e-6, flicker: 0 },
+};
+/** Infrared level a lamp adds inside its circle (signal units). */
+export function lampLevel(L) {
+  if (L.lux === undefined) return L.level || 0; // track-v1 lamp not upgraded (the app upgrades on load)
+  return L.lux * (LAMP_KINDS[L.kind]?.irPerLux ?? 0);
+}
+
 /** Ambient infrared light at (x, y), time t (s): DC from sun zones and lamps + 100 Hz lamp flicker. */
 export function ambientAt(track, x, y, t, sin2pi100t) {
   const env = track.ambient || { dc: 0 };
@@ -122,7 +149,29 @@ export function ambientAt(track, x, y, t, sin2pi100t) {
   for (const L of track.lights || []) {
     const dx = x - L.x, dy = y - L.y;
     if (dx * dx + dy * dy > L.r * L.r) continue;
-    a += L.level * (1 + (L.flicker || 0) * sin2pi100t);
+    a += lampLevel(L) * (1 + (L.flicker || 0) * sin2pi100t);
   }
   return a;
+}
+
+/**
+ * Finish line: a checkered band across the way, a shape of its own in world coordinates (not a point of the
+ * route), so it keeps working when a track is made of several separate pieces.
+ * finish = {x, y, theta (deg, the direction a robot crosses it), length (mm across), depth (mm along)}.
+ * @returns rectangle {cx, cy, ux, uy, hu, hv}: centre, unit axis along theta, half sizes along u and across (v).
+ */
+export const FINISH_DEFAULTS = { length: 240, depth: 40 };
+export function finishRect(f) {
+  const [s, c] = sincos((f.theta || 0) * PI / 180);
+  return { cx: f.x, cy: f.y, ux: c, uy: s, hu: (f.depth || FINISH_DEFAULTS.depth) / 2, hv: (f.length || FINISH_DEFAULTS.length) / 2 };
+}
+/** True when two rectangles {cx, cy, ux, uy, hu, hv} overlap (separating axis test, touching counts). */
+export function rectsTouch(a, b) {
+  const dx = b.cx - a.cx, dy = b.cy - a.cy;
+  for (const [ax, ay] of [[a.ux, a.uy], [-a.uy, a.ux], [b.ux, b.uy], [-b.uy, b.ux]]) {
+    const ra = a.hu * abs(a.ux * ax + a.uy * ay) + a.hv * abs(-a.uy * ax + a.ux * ay);
+    const rb = b.hu * abs(b.ux * ax + b.uy * ay) + b.hv * abs(-b.uy * ax + b.ux * ay);
+    if (abs(dx * ax + dy * ay) > ra + rb) return false;
+  }
+  return true;
 }

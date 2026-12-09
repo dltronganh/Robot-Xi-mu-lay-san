@@ -7,7 +7,7 @@ Everything under `src/`, `tests/` and `tools/` was written for this project, exc
 |---|---|---|---|---|
 | Open Props (CSS design tokens) | 1.7.23 | MIT | `src/ui/vendor/open-props/` (licence text beside it) | https://open-props.style |
 | Be Vietnam Pro (font, weights 400 and 600, latin / latin-ext / vietnamese subsets) | @fontsource/be-vietnam-pro 5.3.1 | SIL OFL 1.1 | `src/ui/vendor/be-vietnam-pro/` (`OFL.txt` beside it) | https://github.com/bettergui/BeVietnamPro |
-| Lucide icons (30 icons, unchanged, in one sprite) | lucide-static 1.89.0 | ISC (portions MIT, Feather) | `src/ui/icons.js`, text in `LICENSES/Lucide-ISC.txt` | https://lucide.dev/license |
+| Lucide icons (31 icons, unchanged, in one sprite) | lucide-static 1.89.0 | ISC (portions MIT, Feather) | `src/ui/icons.js`, text in `LICENSES/Lucide-ISC.txt` | https://lucide.dev/license |
 
 Ideas and published numbers it relies on (no code copied) are listed with their sources in `src/devices/catalog.js`
 and in the project's architecture document. Projects whose *approach* informed the design (not their code):

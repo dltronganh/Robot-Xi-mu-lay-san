@@ -9,10 +9,11 @@
 // write documents here.
 
 import { upgradeRobot } from '../doc/robot.js';
+import { upgradeTrack } from '../doc/track.js';
 
 const KEY = 'mo-phong-robot:v1:docs';
 /** Older formats this app can still open, with their upgrade function. */
-const UPGRADES = { robot: upgradeRobot };
+const UPGRADES = { robot: upgradeRobot, track: upgradeTrack };
 function upgrade(kind, doc, want) {
   if (doc && doc.format !== want && UPGRADES[kind]) { try { return UPGRADES[kind](doc); } catch { return null; } }
   return doc;

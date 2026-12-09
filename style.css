@@ -241,3 +241,11 @@ canvas.field.panning { cursor: grabbing !important; }
   .zoom-ctl { position: static; justify-content: flex-end; margin-top: 4px; box-shadow: none; border: 0; background: none; padding: 0; }
 }
 @media (min-width: 901px) { main:has(> #tab-arena:not([hidden])) { padding-bottom: 16px; } }
+
+/* result: completed or not, and the time; a note when the track has no finish line */
+.kpis.two { grid-template-columns: repeat(2, 1fr); }
+.warn-note { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; padding: 6px 8px; font-size: 13px; color: var(--ink);
+  background: var(--panel-2); border-left: 3px solid var(--warn); border-radius: var(--radius-s); }
+.warn-note[hidden] { display: none; }
+.warn-note svg { flex: none; margin-top: 2px; color: var(--warn); }
+ul.menu li.menu-sep { margin-top: 5px; border-top: 1px solid var(--line-soft); border-radius: 0 0 4px 4px; padding-top: 9px; }

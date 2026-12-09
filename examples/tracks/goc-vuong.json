@@ -1,5 +1,5 @@
 {
- "format": "track-v1",
+ "format": "track-v2",
  "name": "Sân thử: góc vuông trái và phải",
  "units": "mm",
  "size": {
@@ -140,5 +140,12 @@
  "lights": [],
  "ambient": {
   "dc": 0.02
+ },
+ "finish": {
+  "x": 300,
+  "y": 550,
+  "theta": 0,
+  "length": 240,
+  "depth": 40
  }
 }

@@ -24,8 +24,7 @@ Mục lục:
 3. **Chọn code.** Vào tab **1 · Code**, bấm **Code mẫu**, chọn **Dò line nâng cao (PD, góc gấp, khe)**. Dòng dưới khung code báo
    "Code không lỗi" là được.
 4. **Chạy.** Quay lại tab **2 · Sân**, bấm **Chạy**. Muốn nhanh thì đổi **Tốc độ** sang **nhanh nhất**.
-5. **Xem kết quả.** Ô **Kết quả** bên phải cho biết robot **Về đích** chưa, mất bao nhiêu **Thời gian**, đi được bao nhiêu phần trăm
-   **Quãng đường**.
+5. **Xem kết quả.** Ô **Kết quả** bên phải cho biết robot **Hoàn thành** chưa (chạm vạch đích ca-rô) và mất bao nhiêu **Thời gian**.
 
 Rồi thử đổi sang **Dò line cơ bản (P)** và chạy lại trên cùng sân: hai bản code khác nhau thế nào?
 
@@ -39,17 +38,45 @@ Sân là nơi vẽ đường đua và cho robot chạy. Sân nhìn từ trên xu
 
 ### Công cụ làm sân
 
-Thanh công cụ có bốn nút, mỗi lúc chọn một:
+Thanh công cụ có năm nút, mỗi lúc chọn một:
 
 | Nút | Làm gì |
 |---|---|
 | **Vẽ đường** | Kéo chuột (hoặc ngón tay) trên sân để vẽ. Nét mới nối tiếp từ điểm cuối của nét trước (ô đỏ). |
 | **Xe xuất phát** | Kéo thân xe để dời. Kéo chấm tròn ở mũi xe để xoay (bắt góc mỗi 15°, giữ Shift để xoay tự do). Bấm chỗ khác trên sân để đưa xe tới đó. Có ô gõ **Vị trí x**, **y**, **Hướng** và nút **Xoay trái 15°**, **Xoay phải 15°**. |
+| **Đích** | Bấm lên đường để đặt vạch đích ca-rô: vạch tự nằm cắt ngang đường. Kéo để dời; **Xoay trái / phải 15°**, ô **Bề ngang vạch**, nút **Xoá đích**. Mỗi sân một đích; bất kỳ phần nào của thân xe chạm vạch là **hoàn thành**. Sân chưa có đích thì xe vẫn chạy để thử code, nhưng không tính hoàn thành (có dòng nhắc dưới nút Chạy). |
 | **Vật cản** | Kéo ở chỗ trống để thêm một hộp. Bấm vào hộp để chọn, kéo để dời. Robot có siêu âm sẽ "thấy" vật cản. |
-| **Đèn** | Bấm chỗ trống để thêm một đèn. Đèn chiếu vào làm mắt hồng ngoại bị nhiễu (từ mức mô phỏng 1). |
+| **Đèn** | Bấm chỗ trống để thêm một đèn. Chọn **Loại đèn** và **Độ sáng trên sàn** (lux). Đèn chiếu vào làm mắt hồng ngoại bị nhiễu (từ mức mô phỏng 1), tuỳ loại đèn (xem dưới). |
+
+### Bắt điểm vào lưới
+
+Sân có sẵn một **lưới ẩn** (không vẽ ra), mặc định mỗi ô 10 mm. Đầu và cuối mỗi nét vẽ, vị trí xe, đèn, góc vật cản và đích (khi không
+đặt lên đường) đều **dính vào điểm lưới** cho thẳng hàng, gọn số. Lúc đang vẽ, một vòng tròn tím cho biết nét sẽ dừng ở đâu, và một
+**bong bóng số đo** cạnh con trỏ ghi **Dài … mm** (độ dài nét đang vẽ) và **Quay …°** (nét này quay bao nhiêu so với đoạn trước; dương là
+quay trái). Trên điện thoại bong bóng nằm ở mép trên sân, không bị ngón tay che.
+
+Giữ **Shift** khi kéo để đặt tự do (không bắt lưới). Đổi cỡ ô lưới (10 / 20 / 50 / 100 mm) hoặc tắt hẳn trong menu **Sân**.
 
 Khi đang chọn một đèn, vật cản hoặc xe: phím mũi tên để dời, **Delete** để xoá, **Q** và **E** để xoay xe. Đèn và vật cản còn có
 nút **Thêm … giữa sân** và **Danh sách …** để làm bằng bàn phím.
+
+### Đèn: loại đèn và lux
+
+Độ sáng ghi bằng **lux**: ánh sáng rơi xuống sàn chỗ xe, đo được bằng máy đo lux (hay ứng dụng đo sáng trên điện thoại). Phòng học
+khoảng 300–500 lux; dưới đèn bàn 1.000–2.000 lux; nắng chiếu qua cửa sổ hàng chục nghìn lux.
+
+Nhưng lux đo theo **mắt người**, còn mắt dò line nhìn **hồng ngoại**. Cùng một số lux, mỗi loại đèn cho lượng hồng ngoại rất khác:
+
+| Loại đèn | Hồng ngoại trên mỗi lux | Mắt dò bị ảnh hưởng |
+|---|---|---|
+| **Đèn LED** | gần như không có | gần như không |
+| **Đèn huỳnh quang (đèn tuýp)** | rất ít | rất ít |
+| **Nắng qua cửa sổ** | có | rõ khi nắng gắt (vì lux rất lớn) |
+| **Đèn halogen**, **Bóng sợi đốt** | nhiều nhất | rõ, kể cả đèn bàn |
+
+Khi chọn một đèn, dòng bên cạnh cho biết mắt dò nhận thêm bao nhiêu hồng ngoại. Con số này là **giả định** có cơ sở (định luật bức xạ
+Planck cho bóng sợi đốt và nắng, đo phổ đèn LED), chưa đo trên kit thật. Bài học: muốn robot ít bị nhiễu, dùng đèn LED, hoặc che
+"váy" quanh mắt dò.
 
 ### Kiểu vạch
 
@@ -73,7 +100,9 @@ Nút **Sân** ở góc phải thanh công cụ:
 - **Về sân mẫu**: sân lúc mới mở trang.
 - **Sân thử**: bốn sân dựng sẵn để thử code dò line: **góc vuông**, **góc nhọn**, **nét đứt và khe**, **góc gấp, xe đặt lệch 30°**.
 - **Lưu sân vào máy**: tải sân về thành tệp `.json`. Giáo viên có thể vẽ một sân rồi gửi tệp này cho cả lớp.
-- **Mở sân từ máy…**: mở lại tệp `.json` đã lưu.
+- **Mở sân từ máy…**: mở lại tệp `.json` đã lưu. Sân lưu từ bản cũ (chưa có đích) được tự đặt một vạch đích ở gần cuối đường.
+- **Bắt điểm vào lưới 10 / 20 / 50 / 100 mm**, **Không bắt điểm vào lưới**: cỡ ô của lưới ẩn (xem trên). Lựa chọn này lưu trong trình
+  duyệt, không lưu trong tệp sân.
 
 ![Menu Sân: về sân mẫu, bốn sân thử, lưu và mở sân](assets/huong-dan/02-menu-san.png)
 
@@ -120,10 +149,10 @@ với vài seed khác nhau.
 
 ### Kết quả
 
-- **Về đích**: **Có** hoặc **Chưa**.
-- **Thời gian**: thời gian trong mô phỏng (không phải thời gian bạn chờ).
-- **Quãng đường**: robot đi được bao nhiêu phần trăm đường đua.
-- Dòng bên dưới cho biết lý do dừng: **Về đích**, **Rời vạch quá lâu**, **Ra khỏi sân**, **Hết giờ** (3 phút), **Lỗi khi chạy code**,
+- **Hoàn thành**: **Có** (thân xe chạm vạch đích) hoặc **Không**. Sân chưa có đích thì ghi **Chạy thử**: xe chạy để thử code, không
+  tính hoàn thành.
+- **Thời gian**: thời gian trong mô phỏng tới lúc chạm đích (không phải thời gian bạn chờ).
+- Dòng bên dưới cho biết lý do dừng: **Chạm đích**, **Rời vạch quá lâu** (xa mọi đoạn vạch hơn 2 giây), **Ra khỏi sân**, **Hết giờ** (3 phút), **Lỗi khi chạy code**,
   **Lỗi dịch code**; cùng với **lệch vạch trung bình** (mm) và số lần **mất vạch**.
 - **Chi tiết kỹ thuật**: mức mô phỏng, seed và "dấu vết" (một mã ngắn). Hai lần chạy có cùng dấu vết là giống hệt nhau từng bước.
 
@@ -246,7 +275,9 @@ Mỗi bài đều làm được trong một tiết, không cần robot thật.
 6. **Pin yếu.** Chọn **Mức 2**, **Pin lúc bắt đầu** 30 %, **Pin hết nhanh hơn** ×1000. Xe chậm dần thế nào? Gắn **Mạch đo pin** ở
    Xưởng, đọc điện áp bằng `analogRead` và viết code bù tốc độ.
 7. **Bút dạ và mực đen.** Vẽ một đoạn bằng **Bút dạ**. Mắt người thấy đen, vì sao robot không thấy?
-8. **Sân của lớp.** Giáo viên vẽ một sân, **Lưu sân vào máy**, gửi tệp cho cả lớp. Ai về đích nhanh nhất ở mức 2?
+8. **Sân của lớp.** Giáo viên vẽ một sân, đặt **Đích**, **Lưu sân vào máy**, gửi tệp cho cả lớp. Ai về đích nhanh nhất ở mức 2?
+9. **Đèn nào làm robot "mù"?** Ở mức 1, đặt một đèn ngay trên đường, 2.000 lux. Đổi **Loại đèn** giữa **Đèn LED** và **Bóng sợi đốt**,
+   chạy lại cùng seed. Xem ô **Cảm biến** khi xe đi qua đèn. Vì sao cùng độ sáng mà kết quả khác?
 
 ---
 
@@ -260,6 +291,8 @@ tệp `.ino`.
 
 **Bấm Chạy mà xe không đi?** Đọc dòng dưới ô Kết quả. "Sân chưa có đường" thì vẽ đường trước. "Lỗi dịch ở dòng …" thì sang tab Code,
 bấm **Kiểm tra code** và sửa dòng đó.
+
+**Bấm Chạy mà ô Kết quả ghi "Chạy thử"?** Sân chưa có đích. Chọn công cụ **Đích** và bấm lên đường ở chỗ muốn về đích.
 
 **Vì sao xe chạy lần này về đích, lần sau lại không?** Có thể bạn đã đổi seed hoặc mức mô phỏng. Cùng seed và cùng mọi thứ thì kết
 quả luôn y hệt.
