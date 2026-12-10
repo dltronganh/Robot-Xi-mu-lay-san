@@ -4,7 +4,7 @@
 //
 // Copyright (c) 2026 Robot Xi-mu-lay-san contributors
 // SPDX-License-Identifier: MPL-2.0
-// Part 3 · Builder (workshop), two halves:
+// Part 1 · Builder (workshop), two halves:
 //   Mechanical: body, wheels, battery, where each part sits (editable robot dimensions), with live numbers
 //     that follow from the geometry (top speed, spin rate, turning centre, weight on the drive wheels).
 //   Electrical: click a part port, then a board pin (or drag from one to the other) to lay a wire; the wire table
@@ -17,6 +17,9 @@ import { CATALOG } from '../../devices/catalog.js';
 import { PROFILES } from '../../board/board.js';
 import { rangeField, bindRange, menuButton, confirmBox, PART_NAMES, portName } from '../../app/ui.js';
 import { icon } from '../../ui/icons.js';
+import { History } from '../../app/history.js';
+import { stablePoint } from '../../app/touch.js';
+import { previewLayout, handlesOf, handleAt, pointerValues, handlePoint, stepValue, busyBoxes, labelSpot } from './handles.js';
 import { partPorts, pinOf, autoWire, checkRobot, geometry, upgradeRobot, ROBOT_FORMAT, sonarShadows } from '../../doc/robot.js';
 
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -78,10 +81,17 @@ export function mountBuilder(root) {
   <div class="toolbar">
     <span class="seg" role="group" aria-label="Phần xưởng"><button type="button" data-sub="mech" class="tool on" aria-pressed="true">${icon('car')}Cơ khí</button><button type="button" data-sub="elec" class="tool" aria-pressed="false">${icon('zap')}Điện</button></span>
     <span data-slot="presets"></span>
+    <span class="tb-push"></span>
+    <button type="button" data-a="undo" aria-label="Hoàn tác" title="Hoàn tác (Ctrl+Z)">${icon('undo-2')}<span class="long">Hoàn tác</span></button>
+    <button type="button" data-a="redo" aria-label="Làm lại" title="Làm lại (Ctrl+Y)">${icon('redo-2')}<span class="long">Làm lại</span></button>
   </div>
   <div class="split mech" data-pane="mech">
     <div class="stage">
-      <div class="carview"><canvas class="preview" width="560" height="380" aria-label="Robot nhìn từ trên xuống, có kích thước"></canvas></div>
+      <div class="carview"><div class="pic-bar touch-row"><p class="pic-strip" data-o="picstrip" aria-hidden="true"></p>
+        <button type="button" class="pic-edit" data-a="picedit" aria-pressed="false" title="Bật: ngón trên hình luôn kéo bộ phận (không cuộn trang). Tắt: chạm trúng bộ phận thì kéo, chỗ trống thì cuộn.">${icon('pencil')}<span>Sửa trên hình</span></button></div><canvas class="preview" width="560" height="380" tabindex="0"
+        aria-label="Robot nhìn từ trên xuống, có kích thước. Kéo một bộ phận hay một mép thân để chỉnh; bấm vào số đo để gõ số. Bàn phím: Tab chọn bộ phận, mũi tên chỉnh theo bước, Shift cộng mũi tên chỉnh từng 1 mm, Enter để gõ số đo."></canvas>
+        <p class="sr" data-o="carlive" aria-live="polite"></p></div>
+      <p class="hint car-hint" data-o="carhint">Kéo bộ phận hay mép thân trên hình để chỉnh (giữ Shift: từng 1 mm); bấm vào số đo để gõ số.</p>
       <div class="sonar-warns" data-o="sonarwarn" role="status"></div>
       <div class="facts-wrap">
         <div class="facts" data-o="facts"></div>
@@ -133,14 +143,15 @@ export function mountBuilder(root) {
     </details>
   </section>`;
   const $ = s => root.querySelector(s);
+  const touchScreen = matchMedia('(pointer: coarse)');
   const $$ = s => [...root.querySelectorAll(s)];
   let selected = null;   // "partId.PORT" waiting for a board pin
   let note = '';
 
   const fields = MECH.flatMap(([, , f]) => f).concat(SONAR_FIELDS.flatMap(([, f]) => f));
   /** The robot after fn, kept consistent (axle and caster inside the body), not yet saved. */
-  function derive(fn) {
-    const r = clone(state.robot);
+  function derive(fn, base = state.robot) {
+    const r = clone(base);
     fn(r);
     r.body.axle_from_back_mm = Math.min(r.body.axle_from_back_mm, r.body.length_mm - 5);
     r.body.caster_from_back_mm = Math.min(r.body.caster_from_back_mm ?? r.body.length_mm - 10, r.body.length_mm);
@@ -208,8 +219,9 @@ export function mountBuilder(root) {
 
   function drawPreview(r) {
     const c = $('canvas.preview'), g = c.getContext('2d'), G = geometry(r);
-    const s = Math.min(2.4, 420 / (G.length + 60), 250 / (Math.max(G.trackWidth + 14, G.width) + 20));
-    const cx = 70 + G.back * s, cy = c.height / 2 - 20;
+    // while dragging the scale stays as it was at the press, so the part stays under the pointer
+    const L = previewLayout(r, c.height, drag ? drag.L.s : null), { s, cx, cy } = L;
+    shownLayout = L; dims = [];
     g.clearRect(0, 0, c.width, c.height);
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
     g.fillStyle = '#e4e4e4'; g.fillRect(0, cy - 10 * s, c.width, 20 * s); // a 20 mm line for scale
@@ -255,32 +267,282 @@ export function mountBuilder(root) {
         g.fillStyle = '#00838f'; g.fillRect(fx - 6, cy - ly * s - 6, 12, 12);
       }
     }
-    // the caster's name: the first place next to it that covers no eye label (it used to sit on "D1")
+    // the caster's name: the first place around it that covers no part, eye dot or pin name (it used to sit on them)
     {
-      const t = 'bánh tự lựa', w = g.measureText(t).width, kx = cx + G.casterX * s;
-      const spots = [[kx - w - 10, cy + 4], [kx + 10, cy + 4], [kx - w / 2, cy - 12], [kx - w / 2, cy + 22], [kx - w - 10, cy + 22], [kx - w - 10, cy - 12]];
-      const free = ([x, y]) => x >= 2 && x + w <= c.width - 2 && !eyeLabels.some(([a, b, c2, d]) => x < c2 && x + w > a && y - 10 < d && y + 3 > b);
-      const [lx, ly] = spots.find(free) || spots[0];
-      g.fillStyle = '#555'; g.fillText(t, lx, ly);
+      const t = 'bánh tự lựa', w = g.measureText(t).width;
+      const eyeW = Math.max(14, ...eyeLabels.map(([a, , b]) => b - a - 13));
+      // the measuring bubble of a drag sits by the pointer: keep the name out of its way too
+      const busy = busyBoxes(r, L, eyeW);
+      if (drag?.moved) { const k = Math.min(2, Math.max(1, c.width / (c.getBoundingClientRect().width || c.width))); busy.push([drag.X + 10, drag.Y + 14, drag.X + 18 + 300 * k, drag.Y + 22 + 24 * k]); }
+      const [lx, ly] = labelSpot([cx + G.casterX * s, cy], w, 12, busy, [c.width, c.height]);
+      g.fillStyle = '#555'; g.fillText(t, lx, ly - 2);
     }
     // dimensions
     g.fillStyle = '#1d4f91'; g.strokeStyle = '#1d4f91'; g.lineWidth = 1;
     const by = cy + G.width / 2 * s + 18;
-    dim(g, cx - G.back * s, by, cx + G.front * s, by, `dài ${G.length} mm`);
-    dim(g, cx - G.back * s, by + 18, cx, by + 18, `${G.back} mm`);
+    dims.push({ id: 'dim-length', key: 'length', name: 'Dài', box: dim(g, cx - G.back * s, by, cx + G.front * s, by, `dài ${G.length} mm`) });
+    dims.push({ id: 'dim-axle', key: 'axle', name: 'Trục bánh cách đuôi xe', box: dim(g, cx - G.back * s, by + 18, cx, by + 18, `${G.back} mm`) });
     const rx = cx - G.back * s - 22;
-    dimV(g, rx, cy - tw / 2, cy + tw / 2, `${G.trackWidth} mm`);
+    dims.push({ id: 'dim-track', key: 'track', name: 'Khoảng cách hai bánh', box: dimV(g, rx, cy - tw / 2, cy + tw / 2, `${G.trackWidth} mm`) });
     g.fillStyle = '#333'; g.fillText('→ phía trước', c.width - 96, 18);
     g.fillStyle = '#e67800'; g.fillText('tâm trục bánh', cx + 8, cy - 8);
+    // direct editing: the part under the pointer (or chosen with the keyboard) lights up; a bubble while dragging
+    const list = handlesOf(r, L, dims);
+    const lit = list.find(h => h.id === (drag?.id ?? hoverId ?? focusId));
+    if (lit) markHandle(g, lit, drag || hoverId ? 'hover' : 'focus');
+    if (lit && focusId === lit.id && !drag && !hoverId) markHandle(g, lit, 'focus');
+    // the numbers of a drag: by the pointer with a mouse; on a touch screen in the line above the picture (a finger
+    // would hide a bubble)
+    const strip = root.querySelector('[data-o="picstrip"]'), stripText = drag?.moved && touchScreen.matches ? drag.text : '';
+    if (strip && strip.textContent !== stripText) strip.textContent = stripText;
+    if (drag?.moved && !touchScreen.matches) bubble(g, c, drag.text, drag.X + 14, drag.Y + 18);
+    else if (hoverId && lit && lit.axis !== 'type' && !touchScreen.matches) bubble(g, c, `${lit.name}: ${valueText(r, lit)}`, lit.at[0] + 14, lit.at[1] + 16, true);
   }
+  /** Light up a handle: a translucent band along an edge, a ring around a point, a frame around a box. */
+  function markHandle(g, h, how) {
+    g.save();
+    g.strokeStyle = how === 'focus' ? '#7b3fb8' : 'rgba(255, 143, 0, 0.75)'; g.lineWidth = how === 'focus' ? 2 : 6; g.lineCap = 'round';
+    if (how === 'focus') g.setLineDash([4, 3]);
+    const m = h.mark || {};
+    g.beginPath();
+    if (m.seg) { g.moveTo(m.seg[0], m.seg[1]); g.lineTo(m.seg[2], m.seg[3]); }
+    else if (m.ring) g.arc(h.at[0], h.at[1], m.ring, 0, Math.PI * 2);
+    else if (m.box) { const [x0, y0, x1, y1] = m.box; g.rect(x0 - 3, y0 - 3, x1 - x0 + 6, y1 - y0 + 6); }
+    g.stroke(); g.restore();
+  }
+  /** Measuring bubble, kept inside the picture (same look as the field's). */
+  function bubble(g, c, text, x, y, quiet = false) {
+    // the picture may be shown smaller than its pixels (a phone): the bubble keeps a readable size on the screen
+    const k = Math.min(2, Math.max(1, c.width / (c.getBoundingClientRect().width || c.width)));
+    g.save(); g.font = quiet ? `${Math.round(12 * k)}px system-ui` : `600 ${Math.round(13 * k)}px system-ui`;
+    const w = g.measureText(text).width + 14 * k, h = 24 * k;
+    const bx = Math.max(4, Math.min(c.width - w - 4, x)), by = Math.max(4, Math.min(c.height - h - 4, y));
+    g.fillStyle = quiet ? 'rgba(28, 32, 38, 0.78)' : 'rgba(28, 32, 38, 0.92)';
+    g.beginPath(); g.roundRect ? g.roundRect(bx, by, w, h, 6) : g.rect(bx, by, w, h); g.fill();
+    g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(text, bx + 7 * k, by + h / 2 + 0.5);
+    g.restore();
+  }
+  /** A dimension line with its text; returns the text's box (px) so a press on it can open a number box. */
   function dim(g, x0, y, x1, _y, text) {
     g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.moveTo(x0, y - 4); g.lineTo(x0, y + 4); g.moveTo(x1, y - 4); g.lineTo(x1, y + 4); g.stroke();
-    g.fillText(text, (x0 + x1) / 2 - g.measureText(text).width / 2, y - 3);
+    const w = g.measureText(text).width, tx = (x0 + x1) / 2 - w / 2;
+    g.fillText(text, tx, y - 3);
+    return [tx - 2, y - 15, tx + w + 2, y];
   }
   function dimV(g, x, y0, y1, text) {
     g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.moveTo(x - 4, y0); g.lineTo(x + 4, y0); g.moveTo(x - 4, y1); g.lineTo(x + 4, y1); g.stroke();
-    g.save(); g.translate(x - 4, (y0 + y1) / 2); g.rotate(-Math.PI / 2); g.fillText(text, -g.measureText(text).width / 2, 0); g.restore();
+    const w = g.measureText(text).width;
+    g.save(); g.translate(x - 4, (y0 + y1) / 2); g.rotate(-Math.PI / 2); g.fillText(text, -w / 2, 0); g.restore();
+    return [x - 16, (y0 + y1) / 2 - w / 2 - 2, x, (y0 + y1) / 2 + w / 2 + 2];
   }
+
+  // ---------- direct editing on the picture ----------
+  // Direct manipulation (Shneiderman; NN/g "Direct Manipulation"): the parts are taken and moved where they are seen,
+  // every change shows at once and can be undone. A drag edits the same fields as the sliders (same limits and steps,
+  // Shift: 1 mm), the sliders follow, and the robot document is saved once on release (one undo step). A press on a
+  // dimension opens a number box there, like editing a sketch dimension in Onshape or Fusion.
+  let shownLayout = null, dims = [], hoverId = null, focusId = null, drag = null;
+  // Touch screens: a finger that lands on a part or an edge drags it; one that lands on empty picture scrolls the page
+  // (the picture is "pan-y", and a touch that starts on a part is kept from scrolling). "Sửa trên hình" turns the
+  // whole picture to dragging (no scrolling there), in case a browser does not keep the touch from scrolling.
+  const fingers = new Set();
+  let picEdit = false;
+  const fieldBy = Object.fromEntries(fields.map(f => [f[0], f]));
+  const canvasEl = $('canvas.preview');
+  const toCanvas = e => { const b = canvasEl.getBoundingClientRect(); return [(e.clientX - b.left) * canvasEl.width / b.width, (e.clientY - b.top) * canvasEl.height / b.height]; };
+  // reach of a press around a handle: 6 px with a mouse, 22 px with a finger (a 44 px target, Apple HIG; WCAG 2.5.8 asks 24)
+  const tolOf = e => (e.pointerType !== 'mouse' ? 22 : 6) * canvasEl.width / canvasEl.getBoundingClientRect().width; // a finger or a pen
+  const listNow = () => handlesOf(state.robot, shownLayout || previewLayout(state.robot, canvasEl.height), dims);
+  /** Limits of a field for this robot (the axle and the caster stay inside the body). */
+  function limits(r, k) {
+    const f = fieldBy[k];
+    let [min, max, step] = [f[3], f[4], f[5]];
+    if (k === 'axle') max = r.body.length_mm - 5;
+    if (k === 'caster') max = r.body.length_mm;
+    return [min, max, step];
+  }
+  const fmt = (k, v) => `${v} ${fieldBy[k][2]}`;
+  // short words for the bubble (it must fit a phone); the sliders keep the full labels
+  const SHORT = { length: 'Dài', width: 'Rộng', axle: 'Trục cách đuôi', caster: 'Bánh tự lựa cách đuôi', track: 'Hai bánh cách nhau',
+    fwd: 'Trước trục', left: 'Lệch trái', spacing: 'Mắt cách nhau' };
+  const shortName = k => SHORT[k] ?? SHORT[k.split('-').pop()] ?? fieldBy[k][1];
+  function valueText(r, h) { return h.keys.map(k => fmt(k, fieldBy[k][6](r))).join(' · '); }
+  /** The robot with the raw values put through the fields' steps and limits (Shift: 1 mm steps). */
+  function withValues(r0, raw, fine) {
+    const shown = [];
+    const r = derive(x => {
+      for (const [k, v] of Object.entries(raw)) {
+        const [min, max, step] = limits(x, k);
+        const q = stepValue(v, min, max, fine && fieldBy[k][2] === 'mm' ? 1 : step);
+        fieldBy[k][7](x, q); shown.push([k, q]);
+      }
+    }, r0);
+    return { r, shown };
+  }
+  function showDrag(r, shown) {
+    for (const [k, v] of shown) ctl[k].set(v);
+    drag.text = shown.map(([k, v]) => `${shortName(k)} ${fmt(k, v)}`).join(' · ');
+    drag.r = r; drawPreview(r); facts(r);
+  }
+  canvasEl.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (e.pointerType === 'touch') {
+      fingers.add(e.pointerId);
+      // a second finger: the first one's drag is dropped (the sliders go back); the browser has the two fingers
+      if (fingers.size > 1) { if (drag) { drag = null; render(); } return; }
+    }
+    const [X, Y] = toCanvas(e), h = handleAt(listNow(), X, Y, tolOf(e));
+    if (!h) return;
+    e.preventDefault(); canvasEl.focus({ preventScroll: true }); canvasEl.setPointerCapture(e.pointerId);
+    const L = shownLayout, at = handlePoint(h.id, state.robot);
+    const px = [(X - L.cx) / L.s, (L.cy - Y) / L.s];
+    drag = { id: h.id, axis: h.axis, L, X, Y, moved: false, r: null, text: '', grab: at ? { dx: px[0] - at[0], dy: px[1] - at[1] } : { dx: 0, dy: 0 } };
+    if (e.pointerType !== 'mouse') { const b = canvasEl.getBoundingClientRect(); drag.samples = [[e.timeStamp, e.clientX - b.left, e.clientY - b.top]]; }
+    focusId = h.id;
+  });
+  canvasEl.addEventListener('pointermove', (e) => {
+    const [X, Y] = toCanvas(e);
+    if (drag) {
+      if (drag.samples) { const b = canvasEl.getBoundingClientRect(); drag.samples.push([e.timeStamp, e.clientX - b.left, e.clientY - b.top]); while (drag.samples.length > 2 && drag.samples[1][0] < e.timeStamp - 400) drag.samples.shift(); }
+      if (!drag.moved && Math.hypot(X - drag.X, Y - drag.Y) < 3) return;
+      if (drag.axis === 'type') return;
+      drag.moved = true; drag.X = X; drag.Y = Y;
+      // the layout of the drag: the scale of the press, the tail where it was (axle and front edge move from it)
+      const L = previewLayout(drag.r || state.robot, canvasEl.height, drag.L.s);
+      const raw = pointerValues(drag.id, drag.r || state.robot, L, X, Y, drag.grab);
+      const { r, shown } = withValues(state.robot, raw, e.shiftKey);
+      showDrag(r, shown);
+      return;
+    }
+    if (e.pointerType !== 'mouse') return; // a finger has no hover
+    const h = handleAt(listNow(), X, Y, tolOf(e));
+    const id = h?.id ?? null;
+    canvasEl.style.cursor = !h ? '' : { x: 'ew-resize', y: 'ns-resize', xy: 'move', type: 'text' }[h.axis];
+    if (id !== hoverId) { hoverId = id; drawPreview(state.robot); }
+  });
+  function endDrag(e) {
+    if (e?.pointerType === 'touch') fingers.delete(e.pointerId);
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (d.samples && e) {
+      // a finger lifted off the picture changes nothing; otherwise the part lands where the finger was before it rolled off
+      const b = canvasEl.getBoundingClientRect();
+      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) { render(); return; }
+      if (d.moved && d.axis !== 'type' && d.samples.length > 1) {
+        const [sx, sy] = stablePoint([...d.samples, [e.timeStamp, e.clientX - b.left, e.clientY - b.top]], e.timeStamp);
+        const X = sx * canvasEl.width / b.width, Y = sy * canvasEl.height / b.height;
+        const L = previewLayout(d.r || state.robot, canvasEl.height, d.L.s);
+        d.r = withValues(state.robot, pointerValues(d.id, d.r || state.robot, L, X, Y, d.grab), false).r;
+      }
+    }
+    if (d.moved && d.r) { note = ''; set('robot', d.r); }
+    else if (d.axis === 'type') openDimBox(d.id);
+    else drawPreview(state.robot);
+    if (e?.pointerId !== undefined && canvasEl.hasPointerCapture(e.pointerId)) canvasEl.releasePointerCapture(e.pointerId);
+  }
+  canvasEl.addEventListener('pointerup', endDrag);
+  canvasEl.addEventListener('touchstart', (e) => {
+    if (picEdit || e.touches.length !== 1) return;
+    const t = e.touches[0], b = canvasEl.getBoundingClientRect();
+    const X = (t.clientX - b.left) * canvasEl.width / b.width, Y = (t.clientY - b.top) * canvasEl.height / b.height;
+    if (handleAt(listNow(), X, Y, 22 * canvasEl.width / b.width)) e.preventDefault(); // on a part: this touch does not scroll
+  }, { passive: false });
+  function applyPicEdit() {
+    canvasEl.classList.toggle('pic-edit-on', picEdit);
+    const b = root.querySelector('[data-a="picedit"]'); b.setAttribute('aria-pressed', String(picEdit));
+    root.querySelector('[data-o="carhint"]').textContent = !touchScreen.matches
+      ? 'Kéo bộ phận hay mép thân trên hình để chỉnh (giữ Shift: từng 1 mm); bấm vào số đo để gõ số.'
+      : picEdit ? 'Ngón trên hình luôn kéo bộ phận; chạm số đo để gõ số. Tắt "Sửa trên hình" để cuộn trang trên hình.'
+        : 'Chạm trúng bộ phận hay mép thân rồi kéo để chỉnh; chạm số đo để gõ số. Vuốt ở chỗ trống để cuộn trang.';
+  }
+  root.querySelector('[data-a="picedit"]').onclick = () => { picEdit = !picEdit; applyPicEdit(); };
+  touchScreen.addEventListener('change', applyPicEdit);
+  applyPicEdit();
+  canvasEl.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); if (drag) { drag = null; render(); } });
+  canvasEl.addEventListener('pointerleave', () => { if (!drag && hoverId) { hoverId = null; canvasEl.style.cursor = ''; drawPreview(state.robot); } });
+
+  /** A number box over a dimension of the picture: Enter or leaving it sets the value, Esc gives up. */
+  function openDimBox(id) {
+    const d = dims.find(x => x.id === id);
+    if (!d) return;
+    const [min, max, step] = limits(state.robot, d.key);
+    const box = document.createElement('input');
+    box.type = 'number'; box.className = 'dim-edit'; box.min = min; box.max = max; box.step = 1; box.inputMode = 'decimal';
+    box.value = fieldBy[d.key][6](state.robot); box.setAttribute('aria-label', `${d.name} (mm), gõ số rồi Enter`);
+    const b = canvasEl.getBoundingClientRect(), wrap = canvasEl.parentElement.getBoundingClientRect(), k = b.width / canvasEl.width;
+    box.style.left = `${b.left - wrap.left + d.box[0] * k}px`; box.style.top = `${b.top - wrap.top + d.box[1] * k - 4}px`;
+    canvasEl.parentElement.append(box); box.focus(); box.select();
+    // on a phone the on-screen keyboard opens: keep the box in sight
+    globalThis.visualViewport?.addEventListener('resize', () => box.isConnected && box.scrollIntoView({ block: 'center' }), { once: true });
+    let done = false;
+    const finish = (ok) => {
+      if (done) return; done = true;
+      const v = Number(box.value); box.remove(); canvasEl.focus({ preventScroll: true });
+      if (ok && Number.isFinite(v)) { note = ''; edit(x => fieldBy[d.key][7](x, stepValue(v, min, max, 1))); } else drawPreview(state.robot);
+      void step;
+    };
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+    });
+    box.addEventListener('blur', () => finish(true));
+  }
+
+  // keyboard on the picture: Tab goes from part to part (then on out of the picture), arrows change the chosen one
+  // by its slider step (Shift: 1 mm), Enter on a dimension opens its number box
+  canvasEl.addEventListener('keydown', (e) => {
+    const list = listNow();
+    const i = list.findIndex(h => h.id === focusId);
+    if (e.key === 'Tab') {
+      const j = i + (e.shiftKey ? -1 : 1);
+      if (j < 0 || j >= list.length || (i < 0 && e.shiftKey)) { focusId = null; drawPreview(state.robot); return; }
+      e.preventDefault(); focusId = list[i < 0 ? 0 : j].id; announce(); drawPreview(state.robot); return;
+    }
+    const h = list[i];
+    if (!h) return;
+    if (e.key === 'Enter' && h.axis === 'type') { e.preventDefault(); openDimBox(h.id); return; }
+    if (e.key === 'Escape') { focusId = null; drawPreview(state.robot); return; }
+    const dx = { ArrowLeft: -1, ArrowRight: 1 }[e.key] || 0, dy = { ArrowDown: -1, ArrowUp: 1 }[e.key] || 0;
+    if (!dx && !dy) return;
+    // which field: x keys take Left / Right, y keys Up / Down; a one-field handle takes either pair
+    const k = h.axis === 'xy' ? (dx ? h.keys[0] : h.keys[1]) : h.keys[0];
+    const dir = h.axis === 'xy' ? (dx || dy) : (dx || dy);
+    e.preventDefault();
+    const [min, max, step] = limits(state.robot, k), st = e.shiftKey && fieldBy[k][2] === 'mm' ? 1 : step;
+    const v = Math.max(min, Math.min(max, fieldBy[k][6](state.robot) + dir * st));
+    note = ''; edit(x => fieldBy[k][7](x, v)); announce();
+  });
+  function announce() {
+    const h = listNow().find(x => x.id === focusId);
+    $('[data-o="carlive"]').textContent = h ? `${h.name}: ${valueText(state.robot, h)}` : '';
+  }
+
+  // ---------- undo / redo of the robot document (every saved change is one step) ----------
+  const hist = new History(100);
+  let shownSnap = History.snap(state.robot), replaying = false;
+  function robotChanged() {
+    const now = History.snap(state.robot);
+    if (!replaying) hist.record(shownSnap, now);
+    shownSnap = now;
+    $('[data-a="undo"]').disabled = !hist.canUndo; $('[data-a="redo"]').disabled = !hist.canRedo;
+  }
+  function travel(dir) {
+    const doc = dir < 0 ? hist.undo(state.robot) : hist.redo(state.robot);
+    if (!doc) return;
+    replaying = true; note = dir < 0 ? 'Đã hoàn tác.' : 'Đã làm lại.'; set('robot', doc); replaying = false;
+    shownSnap = History.snap(state.robot);
+    $('[data-a="undo"]').disabled = !hist.canUndo; $('[data-a="redo"]').disabled = !hist.canRedo;
+  }
+  $('[data-a="undo"]').onclick = () => travel(-1);
+  $('[data-a="redo"]').onclick = () => travel(1);
+  document.addEventListener('keydown', (e) => {
+    if (root.hidden || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    const k = e.key.toLowerCase();
+    const dir = k === 'z' ? (e.shiftKey ? 1 : -1) : k === 'y' ? 1 : 0;
+    if (!dir) return;
+    e.preventDefault(); travel(dir);
+  });
 
   // ---------- electrical ----------
   // Drawing rules: one colour family per part, so a wire's colour says which part it belongs to; wires run in
@@ -548,7 +810,8 @@ export function mountBuilder(root) {
   };
   $('[data-a="export"]').onclick = () => exportDoc('robot');
   $('[data-a="import"]').onchange = async (e) => { const f = e.target.files[0]; if (f) { const err = await importDoc('robot', f); if (err) { note = err; render(); } } };
-  onChange(k => { if (k === 'robot') render(); });
+  onChange(k => { if (k === 'robot') { robotChanged(); render(); } });
   render();
+  $('[data-a="undo"]').disabled = $('[data-a="redo"]').disabled = true;
   return { shown() { render(); }, select(port) { pick(port); }, sub(name) { $(`[data-sub="${name}"]`).click(); } };
 }

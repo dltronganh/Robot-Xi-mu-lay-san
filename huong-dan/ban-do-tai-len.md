@@ -17,7 +17,7 @@ Google Drive hay USB.
 ## Học sinh: mở tệp
 
 1. Tải tệp giáo viên gửi về máy (lưu vào thư mục nào cũng được, nhớ chỗ lưu).
-2. Mở trang, bấm tab **2 · Sân**.
+2. Mở trang, bấm tab **3 · Sân**.
 3. Bấm nút **Sân** → **Mở sân từ máy…**
 
    ![Menu Sân, mục Mở sân từ máy](anh/mo-san-menu.png)

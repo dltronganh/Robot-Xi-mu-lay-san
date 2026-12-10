@@ -2,7 +2,7 @@
 
 [← Mục lục](README.md)
 
-Tab **3 · Xưởng**, nút **Điện**: nối dây từ linh kiện tới bo Arduino Uno. Bên trái là sơ đồ (linh kiện bên trái, bo bên phải), bên phải
+Tab **1 · Xưởng**, nút **Điện**: nối dây từ linh kiện tới bo Arduino Uno. Bên trái là sơ đồ (linh kiện bên trái, bo bên phải), bên phải
 là **Bảng dây**.
 
 ![Xưởng Điện: sơ đồ nối dây và Bảng dây](anh/dien.png)

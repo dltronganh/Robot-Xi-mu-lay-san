@@ -2,7 +2,7 @@
 
 [← Mục lục](README.md)
 
-Tab **1 · Code** là nơi viết chương trình cho robot, bằng ngôn ngữ kiểu Arduino (C), có `setup()` và `loop()` như Arduino Uno thật.
+Tab **2 · Code** là nơi viết chương trình cho robot, bằng ngôn ngữ kiểu Arduino (C), có `setup()` và `loop()` như Arduino Uno thật.
 
 ![Tab Code: khung code bên trái, bảng chân nối bên phải](anh/code-tab.png)
 

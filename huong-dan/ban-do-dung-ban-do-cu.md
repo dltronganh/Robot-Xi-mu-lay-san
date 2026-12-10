@@ -20,7 +20,7 @@ Máy khác hay trình duyệt khác thì không có: lần sau nhớ [lưu sân 
 
 ## Sân mẫu và sân thử
 
-1. Ở tab **2 · Sân**, bấm nút **Sân**.
+1. Ở tab **3 · Sân**, bấm nút **Sân**.
 2. Chọn **Về sân mẫu**, hoặc một trong bốn sân thử:
    - **Sân thử: góc vuông**
    - **Sân thử: góc nhọn**

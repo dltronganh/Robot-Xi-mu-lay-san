@@ -8,16 +8,16 @@ Bạn sẽ: chọn một sân có sẵn, chọn một code có sẵn, bấm Ch�
 
 1. **Mở trang** <https://dltronganh.github.io/Robot-Xi-mu-lay-san/>. Lần đầu mở đã có sẵn một sân mẫu, một robot 5 mắt và code dò
    line.
-2. Bấm tab **2 · Sân** ở thanh trên cùng.
+2. Bấm tab **3 · Sân** ở thanh trên cùng.
 3. Bấm nút **Sân** (góc phải hàng nút trên sân), chọn **Sân thử: góc vuông**. Dưới sân hiện dòng "Đã mở sân thử góc vuông…".
 
    ![Menu Sân đang mở](anh/menu-san.png)
 
-4. Bấm tab **1 · Code**. Bấm **Code mẫu**, chọn **Dò line nâng cao (PD, góc gấp, khe)**.
+4. Bấm tab **2 · Code**. Bấm **Code mẫu**, chọn **Dò line nâng cao (PD, góc gấp, khe)**.
 
    ![Menu Code mẫu đang mở](anh/code-mau-menu.png)
 
-5. Quay lại tab **2 · Sân**. Ở ô **Tốc độ**, chọn **nhanh nhất** (để khỏi chờ lâu).
+5. Quay lại tab **3 · Sân**. Ở ô **Tốc độ**, chọn **nhanh nhất** (để khỏi chờ lâu).
 6. Bấm nút xanh **Chạy**. Robot chạy theo vạch. Trên điện thoại, các nút **Chạy**, **Dừng**, **+10 ms** nằm trên một thanh luôn ở
    đáy màn hình.
 7. Đọc ô **Kết quả** bên phải:
@@ -28,8 +28,8 @@ Bạn sẽ: chọn một sân có sẵn, chọn một code có sẵn, bấm Ch�
 
 ## Thử thêm một bước
 
-8. Vào tab **1 · Code** → **Code mẫu** → **Dò line cơ bản (P)**. Trang có thể hỏi "Thay code bằng mẫu…?": bấm **Thay bằng code mẫu**.
-9. Quay lại tab **2 · Sân**, bấm **Chạy** lần nữa. Code cơ bản có qua được góc vuông không? Nhanh hơn hay chậm hơn?
+8. Vào tab **2 · Code** → **Code mẫu** → **Dò line cơ bản (P)**. Trang có thể hỏi "Thay code bằng mẫu…?": bấm **Thay bằng code mẫu**.
+9. Quay lại tab **3 · Sân**, bấm **Chạy** lần nữa. Code cơ bản có qua được góc vuông không? Nhanh hơn hay chậm hơn?
 
 ## Đọc tiếp
 

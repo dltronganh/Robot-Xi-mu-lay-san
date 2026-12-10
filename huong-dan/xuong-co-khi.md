@@ -2,7 +2,7 @@
 
 [← Mục lục](README.md)
 
-Tab **3 · Xưởng**, nút **Cơ khí**: chỉnh hình dáng và linh kiện của robot. Bên trái là hình robot nhìn từ trên xuống, có kích thước;
+Tab **1 · Xưởng**, nút **Cơ khí**: chỉnh hình dáng và linh kiện của robot. Bên trái là hình robot nhìn từ trên xuống, có kích thước;
 bên phải là các thanh chỉnh.
 
 ![Xưởng Cơ khí](anh/co-khi.png)
@@ -24,6 +24,30 @@ bên phải là các thanh chỉnh.
 ## 3. Chỉnh kích thước
 
 Mỗi ô có **thanh kéo** và **ô gõ số**. Kéo thanh thì hình và bảng số đổi ngay.
+
+**Chỉnh ngay trên hình** (thanh kéo vẫn dùng được, hai bên luôn khớp nhau):
+
+| Kéo cái gì trên hình | Đổi số nào |
+|---|---|
+| Thanh dò line (các chấm đỏ) | Cách trục bánh về phía trước, Lệch sang trái |
+| Chấm ở **đầu** thanh dò line, kéo ra / vào | Khoảng cách mắt |
+| Siêu âm (thanh tím) | Vị trí của siêu âm đó |
+| Bánh tự lựa (vòng tròn nhỏ) | Bánh tự lựa cách đuôi xe |
+| Đường trục bánh (nét đứt cam) | Trục bánh cách đuôi xe |
+| Một bánh xe, kéo ra / vào | Khoảng cách hai bánh (hai bánh đối xứng) |
+| Mép trước thân xe | Dài (đuôi xe đứng yên) |
+| Mép trên / dưới thân xe | Rộng |
+
+- Rê chuột lên một bộ phận: bộ phận đó sáng viền cam, con trỏ cho biết kéo theo chiều nào, chú thích nhỏ ghi tên và số đo.
+- Trong lúc kéo: bong bóng ghi số đo, thanh kéo bên phải chạy theo. Số nhảy theo bước của thanh kéo (ví dụ 5 mm); **giữ Shift** để
+  nhảy từng 1 mm. Thả chuột là lưu; **Hoàn tác** (Ctrl+Z) bỏ cả lần kéo.
+- **Bấm vào số đo** trên hình ("dài 150 mm", "45 mm", "110 mm") để gõ số tại chỗ, Enter là xong, Esc là thôi.
+- Bàn phím: bấm vào hình rồi **Tab** để đi lần lượt qua các bộ phận (tên và số đo được đọc ra), **mũi tên** chỉnh theo bước, **Shift
+  + mũi tên** chỉnh từng 1 mm, **Enter** trên một số đo để gõ số.
+- Điện thoại: chạm và kéo bộ phận; chỗ chạm bắt rộng khoảng 44 px nên không cần chạm thật trúng. Khi ngón tay đặt trên hình thì trang
+  không cuộn; muốn cuộn thì đặt ngón ngoài hình.
+
+![Đang kéo thanh dò line: bong bóng ghi số đo](anh/co-khi-keo-tren-hinh.png)
 
 - **Thân xe**: Dài, Rộng, Trục bánh cách đuôi xe, Bánh tự lựa cách đuôi xe.
 - **Bánh xe**: Khoảng cách hai bánh, Đường kính bánh, **Động cơ**, **Pin**.

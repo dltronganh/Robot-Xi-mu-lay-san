@@ -76,13 +76,14 @@ export class View {
   /**
    * Size the canvas to its CSS width and at most maxH CSS px high, and fit the whole field inside, true to scale
    * (the field never stretches; spare room on the sides stays empty). Keeps the current zoom and pan.
+   * fill: the canvas takes all of maxH (the field centred in it), so a zoomed-in field has the whole height to show.
    */
-  fit(track, maxH = Infinity) {
+  fit(track, maxH = Infinity, fill = false) {
     const c = this.canvas;
     const dpr = globalThis.devicePixelRatio || 1;
     const cssW = c.clientWidth || 600;
     const fullH = track.size.h * (cssW - 2 * this.pad) / track.size.w + 2 * this.pad;
-    const cssH = Math.floor(Math.max(160, Math.min(fullH, maxH))); // down: half a pixel too much makes a page scrollbar
+    const cssH = Math.floor(Math.max(160, fill && isFinite(maxH) ? maxH : Math.min(fullH, maxH))); // down: half a pixel too much makes a page scrollbar
     c.style.height = cssH + 'px';
     c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -329,12 +330,13 @@ export class View {
   }
 
   /** Edit handles; the one under the pointer (or being dragged) larger. Curve handles show their arm. */
-  handles(list, hover, active) {
+  /** scale: drawn larger on a touch screen (the pick distance is set by the caller). */
+  handles(list, hover, active, scale = 1) {
     const g = this.ctx;
     const same = (a, b) => a && b && a.type === b.type && a.pi === b.pi && a.si === b.si && a.vi === b.vi;
     g.save();
     for (const h of list) {
-      const [x, y] = this.px(h.x, h.y), big = same(h, hover) || same(h, active), r = big ? 8 : 6;
+      const [x, y] = this.px(h.x, h.y), big = same(h, hover) || same(h, active), r = (big ? 8 : 6) * scale;
       if (h.from) { const [fx, fy] = this.px(h.from[0], h.from[1]); g.strokeStyle = SNAP; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(fx, fy); g.lineTo(x, y); g.stroke(); g.setLineDash([]); }
       g.fillStyle = '#ffffff'; g.strokeStyle = SNAP; g.lineWidth = 2;
       g.beginPath();
@@ -398,10 +400,10 @@ export class View {
   }
 
   /** True when the world point (mm) lies on the robot body at this pose. */
-  robotHit(robot, pose, x, y) {
+  robotHit(robot, pose, x, y, padPx = 8) {
     const dx = x - pose.x, dy = y - pose.y, c = Math.cos(pose.theta), sn = Math.sin(pose.theta);
     const f = dx * c + dy * sn, l = -dx * sn + dy * c, B = robot.body;
-    const pad = 8 / this.scale; // a few pixels of slack for fingers
+    const pad = padPx / this.scale; // a few pixels of slack (none for a finger that might mean something next to the car)
     return f >= -B.axle_from_back_mm - pad && f <= View.front(robot) + pad && Math.abs(l) <= B.width_mm / 2 + pad;
   }
 

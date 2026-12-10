@@ -4,7 +4,7 @@
 //
 // Copyright (c) 2026 Robot Xi-mu-lay-san contributors
 // SPDX-License-Identifier: MPL-2.0
-// Part 1 · Code: edit the Arduino program, check it compiles, see which pins the robot uses.
+// Part 2 · Code: edit the Arduino program, check it compiles, see which pins the robot uses.
 // Reads the robot document (wiring); writes the program document.
 
 import { state, set, clone, onChange } from '../../app/state.js';

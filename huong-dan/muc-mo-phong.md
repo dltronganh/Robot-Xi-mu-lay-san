@@ -2,7 +2,7 @@
 
 [← Mục lục](README.md)
 
-Cột bên phải tab **2 · Sân**: chạy robot, chọn mức "đời thật", đọc kết quả và cảm biến.
+Cột bên phải tab **3 · Sân**: chạy robot, chọn mức "đời thật", đọc kết quả và cảm biến.
 
 ## 1. Chạy
 

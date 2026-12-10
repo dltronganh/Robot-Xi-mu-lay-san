@@ -4,7 +4,7 @@
 //
 // Copyright (c) 2026 Robot Xi-mu-lay-san contributors
 // SPDX-License-Identifier: MPL-2.0
-// Part 2 · Arena: draw the track (solid / dashed / gap), place start, obstacles and lamps, set the environment,
+// Part 3 · Arena: draw the track (solid / dashed / gap), place start, obstacles and lamps, set the environment,
 // run the robot and show the score. Reads robot and program documents; writes track and run documents.
 
 import { state, set, clone, onChange, exportDoc, importDoc } from '../../app/state.js';
@@ -21,6 +21,7 @@ import { lampLevel, LAMP_KINDS, flattenTrack, flattenPiece, LineIndex, pieceEnd,
 import { luxText, forgetLines, cubicMinRadius } from './render.js';
 import { snapPoint, typedPoint, tangentArc, LENGTH_STEP } from './snap.js';
 import { icon } from '../../ui/icons.js';
+import { isTap, stablePoint, FINISH_TAP_PX, END_SNAP_TOUCH_PX } from '../../app/touch.js';
 
 const MODEL_LABELS = {
   sensorNoise: 'Nhiễu tín hiệu cảm biến', partSpread: 'Linh kiện lệch nhau (mắt, motor)', ambientLight: 'Ánh sáng môi trường, đèn nhấp nháy',
@@ -91,6 +92,12 @@ export function mountArena(root) {
   root.innerHTML = `
   <div class="split arena-split">
     <div class="stage">
+      <div class="df-top" hidden>
+        <button type="button" data-act="dfclose" aria-label="Thoát vẽ trên sân" title="Thoát (nút Quay lại cũng thoát)">${icon('x')}</button>
+        <button type="button" class="df-tool" data-act="dfsheet" aria-expanded="false" aria-controls="ar-dfsheet"><span data-o="dftool"></span>${icon('chevron-down')}</button>
+        <button type="button" data-act="dfundo" aria-label="Hoàn tác">${icon('undo-2')}</button>
+        <button type="button" data-act="dfredo" aria-label="Làm lại">${icon('redo-2')}</button>
+      </div>
       <div class="toolbar main-tools" role="toolbar" aria-label="Công cụ làm sân">
         <div class="tool-scroll">
         <div class="seg tools tools-line" role="group" aria-label="Vạch">
@@ -188,16 +195,18 @@ export function mountArena(root) {
           <label class="grid-step" title="Cỡ ô của lưới bắt điểm"><span class="sr">Cỡ ô lưới</span><select data-k="gridstep">${[10, 20, 50, 100].map(g => `<option value="${g}">${g} mm</option>`).join('')}</select></label>
         </span>
         <button type="button" class="mini hint-more" data-act="snaphelp" aria-expanded="false" aria-controls="ar-snaphelp" title="Bắt điểm là gì?">${icon('circle-help')}<span class="sr">Bắt điểm là gì?</span></button>
-        <p class="snap-help" id="ar-snaphelp" hidden>Bắt điểm làm điểm bạn bấm tự dính vào chỗ gần nhất cho thẳng, khít, số tròn.
+        <p class="snap-help" id="ar-snaphelp" hidden>Bắt điểm làm điểm bạn đặt tự dính vào chỗ gần nhất cho thẳng, khít, số tròn.
           <b>Đầu mút</b>: dính vào đầu một vạch có sẵn (hiện ô vuông cam). <b>Góc 15°</b>: hướng tròn từng 15° so với đoạn trước
           (hiện tia nét đứt). <b>Độ dài</b>: độ dài tròn theo bước ở ô bên cạnh (mặc định 100 mm). <b>Ô</b>: dính vào lưới, lưới hiện mờ trên sân khi nút bật.
-          Giữ Shift: tự do, không bắt.</p>
+          <span class="no-touch">Giữ Shift: tự do, không bắt.</span></p>
       </div>
-      <div class="hint-row"><p class="hint field-hint" data-o="hint"></p><button type="button" class="mini hint-more" data-act="hintmore" aria-expanded="false" aria-controls="ar-hint2" title="Thêm hướng dẫn cho công cụ này">${icon('circle-help')}<span class="sr">Thêm hướng dẫn</span></button></div>
+      <div class="hint-row"><p class="hint field-hint" data-o="hint"></p><p class="measure-strip" data-o="strip" aria-hidden="true"></p><button type="button" class="mini hint-more" data-act="hintmore" aria-expanded="false" aria-controls="ar-hint2" title="Thêm hướng dẫn cho công cụ này">${icon('circle-help')}<span class="sr">Thêm hướng dẫn</span></button></div>
       <p class="hint hint2" id="ar-hint2" data-o="hint2" hidden></p>
       <p class="sr" data-o="measure" aria-live="off"></p>
       <div class="field-wrap">
         <canvas class="field" tabindex="0" aria-label="Sân mô phỏng nhìn từ trên xuống. Khi đang chọn đèn, vật cản hoặc xe: phím mũi tên để dời, Delete để xoá, Q và E để xoay xe. Ctrl+Z hoàn tác."></canvas>
+        <canvas class="loupe" aria-hidden="true" hidden></canvas>
+        <div class="chain-slot" data-o="chainslot"><button type="button" class="pen-off" data-act="penoff" hidden title="Đã thấy bút: ngón tay chỉ dời sân, không vẽ (tránh lòng bàn tay vẽ bậy). Chạm để cho ngón vẽ lại.">${icon('pencil')}<span class="long">Ngón tay vẽ: tắt</span><span class="short">Ngón: tắt</span></button></div>
         <div class="zoom-ctl" role="group" aria-label="Phóng to, thu nhỏ sân">
           <button type="button" class="mini touch-only" data-act="touchlock" aria-pressed="false"></button>
           <button type="button" class="mini" data-zoom="out" aria-label="Thu nhỏ" title="Thu nhỏ (Ctrl + lăn chuột, phím -)">${icon('zoom-out')}</button>
@@ -206,6 +215,16 @@ export function mountArena(root) {
           <button type="button" class="mini" data-zoom="fit" aria-label="Vừa màn hình: thấy cả sân" title="Thấy cả sân (phím 0)">${icon('scan')}<span class="long">Vừa màn hình</span><span class="short" aria-hidden="true">Vừa</span></button>
         </div>
         <div class="toast" role="status" aria-live="polite" hidden><span data-o="toast"></span><button type="button" class="mini" data-act="toast-undo">${icon('undo-2')}Hoàn tác</button><span class="toast-key" aria-hidden="true">Ctrl+Z</span></div>
+      </div>
+      <div class="df-bottom" data-o="dfbottom" hidden>
+        <button type="button" class="snap-all" data-act="snapall" aria-pressed="true">${icon('magnet')}<span data-o="snapall">Bắt: bật</span></button>
+        <button type="button" class="df-opts" data-act="dfopts">${icon('chevron-down')}<span>Công cụ, tuỳ chọn</span></button>
+        <div class="df-ctx" data-o="dfctx" role="group" aria-label="Việc của công cụ này"></div>
+      </div>
+      <div class="df-scrim" data-act="dfscrim" hidden></div>
+      <div class="df-sheet" id="ar-dfsheet" role="group" aria-label="Công cụ và tuỳ chọn" hidden>
+        <div class="df-sheet-head"><b>Công cụ và tuỳ chọn</b><button type="button" data-act="dfsheetclose" aria-label="Đóng">${icon('x')}</button></div>
+        <div data-o="dfsheetbody"></div>
       </div>
     </div>
     <aside class="panel">
@@ -273,6 +292,7 @@ export function mountArena(root) {
   </div>`;
 
   const $ = s => root.querySelector(s);
+  const out0 = k => $(`[data-o="${k}"]`);
   const canvas = $('canvas.field');
   const view = new View(canvas);
   // ---------- touch screens: the page scrolls until the field is unlocked for drawing ----------
@@ -281,19 +301,21 @@ export function mountArena(root) {
   // a tap shows how to unlock. The lock button turns drawing on (one finger draws, two fingers move and zoom the
   // field) and back off. Mouse and pen are never locked.
   const touchScreen = matchMedia('(pointer: coarse)');
+  const isFinger = e => !!e?.pointerType && e.pointerType !== 'mouse'; // a finger or a pen
   let touchLocked = touchScreen.matches;
+  // The way in is "Vẽ trên sân": the field fills the screen (below), where one finger always draws.
   function applyTouchLock() {
     const locked = touchLocked && touchScreen.matches;
-    canvas.style.touchAction = locked ? 'pan-y' : 'none';
+    canvas.style.touchAction = locked ? 'pan-y' : 'none'; // set before the next touch: the browser reads it as a touch starts
     const b = root.querySelector('[data-act="touchlock"]');
-    b.setAttribute('aria-pressed', String(!locked));
-    b.innerHTML = locked ? `${icon('lock')}<span>Mở khoá để vẽ</span>` : `${icon('lock-open')}<span>Khoá lại để cuộn</span>`;
-    b.title = locked ? 'Sân đang khoá: kéo một ngón là cuộn trang. Bấm để vẽ, sửa trên sân.' : 'Đang vẽ được trên sân: một ngón vẽ, hai ngón dời và phóng sân. Bấm để khoá lại.';
+    b.setAttribute('aria-pressed', String(drawFull));
+    b.innerHTML = `${icon('pencil')}<span>Vẽ trên sân</span>`;
+    b.title = 'Sân phủ màn hình: một ngón vẽ, hai ngón dời và phóng sân. Ngoài chế độ này một ngón cuộn trang.';
     canvas.classList.toggle('touch-locked', locked);
     if (mounted) showHint();
   }
-  let mounted = false;
-  root.querySelector('[data-act="touchlock"]').onclick = () => { touchLocked = !touchLocked; applyTouchLock(); };
+  let mounted = false, drawFull = false;
+  root.querySelector('[data-act="touchlock"]').onclick = () => setDrawFull(true);
   touchScreen.addEventListener('change', applyTouchLock);
   let lockNoteAt = -1e9;
   // first in line (capture, registered before every other handler): a locked field ignores fingers
@@ -303,9 +325,112 @@ export function mountArena(root) {
       e.stopImmediatePropagation();
       if (type === 'pointerup' && e.timeStamp - lockNoteAt > 4000) {
         lockNoteAt = e.timeStamp;
-        toast('Sân đang khoá để cuộn trang. Bấm "Mở khoá để vẽ" (dưới sân) để vẽ.');
+        toast('Một ngón trên sân là cuộn trang. Chạm "Vẽ trên sân" (dưới sân) để vẽ.');
       }
     }, true);
+  }
+  // ---------- touch screens: live numbers in a fixed strip, not in a bubble on the field ----------
+  // A bubble by the point being placed sits under the finger, or over the line being drawn. On a touch screen the
+  // numbers go to a one-line strip outside the field while a finger is on it. Above the field by default (the hand
+  // comes from below; a top strip also stays clear of the on-screen keyboard); 'below' puts it right under the field.
+  // The default is this one constant; "?strip=below" (or "above") in the address tries the other place on a real phone.
+  const MEASURE_STRIP_DEFAULT = 'above'; // 'above' | 'below'
+  const stripAsked = new URLSearchParams(location.search).get('strip');
+  const MEASURE_STRIP_AT = stripAsked === 'above' || stripAsked === 'below' ? stripAsked : MEASURE_STRIP_DEFAULT;
+  if (MEASURE_STRIP_AT === 'below') { $('.stage').classList.add('strip-below'); canvas.after(out0('strip')); }
+  const fingers = new Set(); // touch and pen pointers down on the field (registered after the lock: a locked field has none)
+  let stripText = '';
+  let fingerAt = null; // where the last finger or pen on the field is (canvas px)
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+    canvas.addEventListener(type, (e) => {
+      if (e.pointerType === 'mouse') return;
+      const r = canvas.getBoundingClientRect();
+      if (type === 'pointermove') { if (fingers.has(e.pointerId)) fingerAt = { px: e.clientX - r.left, py: e.clientY - r.top }; return; }
+      if (type === 'pointerdown') { fingers.add(e.pointerId); fingerAt = { px: e.clientX - r.left, py: e.clientY - r.top }; }
+      else fingers.delete(e.pointerId);
+      syncStrip();
+      if (!fingers.size) syncLoupe(null);
+    }, true); // capture, before the two-finger handler below, which stops the lift of a pinching finger from going on
+  }
+
+  // ---------- touch screens: a magnifier shows what the finger hides ----------
+  // While a finger or a pen places something precisely (a point, a handle, a thing on the field), a round magnifier in a
+  // corner of the field away from the finger shows the place under it, twice as large, centred on where it will land
+  // (snapped). Top corners first (the hand comes from below), the far side of the finger first; it stays in its corner
+  // until the finger or the point comes near it. No waiting time: what we place is always smaller than a finger.
+  const LOUPE_ON = true;   // one switch for the whole magnifier
+  const loupePx = () => (drawFull ? 120 : 96); // diameter (CSS px), larger over the whole screen; to tune on real phones
+  const LOUPE_ZOOM = 2;    // times the field as it is shown
+  const LOUPE_GAP = 8;     // from the field's edges
+  const loupe = $('canvas.loupe');
+  let loupeCorner = null;  // 'tl' | 'tr' | 'bl' | 'br'
+  /** The snapped place being set by a finger or pen, in canvas px, or null. */
+  function loupeTarget() {
+    if (!LOUPE_ON || !fingers.size || running || touches.size > 1 || pinch) return null;
+    if (clickMode() && tap && tap.type !== 'mouse' && lineHover) { const [px, py] = view.px(lineHover.x, lineHover.y); return { px, py }; }
+    if (drag && drag.kind !== 'stroke') return drag.ptr ? { px: drag.ptr.px, py: drag.ptr.py } : fingerAt;
+    return null;
+  }
+  function pickCorner(f, t) {
+    const L = loupePx(), W = canvas.clientWidth, H = canvas.clientHeight, half = L / 2;
+    const centre = k => ({ x: k[1] === 'l' ? LOUPE_GAP + half : W - LOUPE_GAP - half, y: k[0] === 't' ? LOUPE_GAP + half : H - LOUPE_GAP - half });
+    const free = k => { const c = centre(k); return [f, t].every(p => !p || Math.hypot(p.px - c.x, p.py - c.y) > half + 16); };
+    if (loupeCorner && free(loupeCorner)) return loupeCorner;
+    const far = f && f.px < W / 2 ? 'r' : 'l', near = far === 'r' ? 'l' : 'r';
+    // over the whole screen the zoom buttons sit in the bottom right corner
+    return ['t' + far, 't' + near, 'b' + far, 'b' + near].filter(k => !(drawFull && k === 'br')).find(free) || 't' + far;
+  }
+  /** Shows the magnifier at target t (canvas px), or hides it (null). Called after the field is drawn. */
+  function syncLoupe(t) {
+    if (!t) { if (!loupe.hidden) { loupe.hidden = true; loupeCorner = null; delete loupe.dataset.at; } return; }
+    const L = loupePx(), dpr = globalThis.devicePixelRatio || 1;
+    loupeCorner = pickCorner(fingerAt, t);
+    if (loupe.width !== Math.round(L * dpr)) { loupe.width = loupe.height = Math.round(L * dpr); loupe.style.width = loupe.style.height = L + 'px'; }
+    loupe.style.left = canvas.offsetLeft + (loupeCorner[1] === 'l' ? LOUPE_GAP : canvas.clientWidth - LOUPE_GAP - L) + 'px';
+    loupe.style.top = canvas.offsetTop + (loupeCorner[0] === 't' ? LOUPE_GAP : canvas.clientHeight - LOUPE_GAP - L) + 'px';
+    const g = loupe.getContext('2d'), s = L / LOUPE_ZOOM;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = getComputedStyle(root).getPropertyValue('--panel-2').trim() || '#eef0ec'; // outside the canvas
+    g.fillRect(0, 0, loupe.width, loupe.height);
+    g.drawImage(canvas, (t.px - s / 2) * dpr, (t.py - s / 2) * dpr, s * dpr, s * dpr, 0, 0, L * dpr, L * dpr);
+    // a cross on the place, open in the middle so the place itself stays visible: a dark line on a light one, seen on a
+    // white floor and on a black one
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const m = L / 2;
+    g.beginPath();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(m + dx * 5, m + dy * 5); g.lineTo(m + dx * 14, m + dy * 14); }
+    g.lineCap = 'round';
+    g.strokeStyle = 'rgba(255, 255, 255, 0.95)'; g.lineWidth = 3.5; g.stroke();
+    g.strokeStyle = 'rgba(28, 32, 38, 0.95)'; g.lineWidth = 1.5; g.stroke();
+    loupe.dataset.at = `${Math.round(t.px)},${Math.round(t.py)}`; // for checks: the canvas px shown in the middle
+    loupe.hidden = false;
+  }
+  /** Touch words for a hint written for the mouse ("bấm" is a click, "chạm" a tap). */
+  const touchWords = s => s.replaceAll('Bấm', 'Chạm').replaceAll('bấm', 'chạm');
+  /** Live numbers: a bubble by the pointer with a mouse; the strip on a touch screen (its first line only). */
+  function measureOut(text, x, y) {
+    // (a number never wraps away from its unit)
+    if (touchScreen.matches) stripText = touchWords(String(text).split('\n')[0]).replace(/(\d) (mm|ô)/g, '$1 $2');
+    else view.bubble(text, x, y);
+  }
+  function syncStrip() {
+    const t = fingers.size ? stripText : '', s = out0('strip');
+    if (s.textContent !== t) s.textContent = t;
+    // Above the field, but the page is scrolled so far that its place is off the screen (the field at the top of the
+    // screen): while the finger is down it shows right under the field instead (the buttons there are not needed
+    // then), or, with no room there, at the top of the screen.
+    let moved = false;
+    if (t && MEASURE_STRIP_AT === 'above') {
+      const row = s.parentElement.getBoundingClientRect();
+      if (row.top < 0) {
+        const f = canvas.getBoundingClientRect(), bar = root.querySelector('.run-buttons');
+        const floor = bar && getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().top : innerHeight;
+        const top = f.bottom + row.height <= floor ? f.bottom : 0;
+        Object.assign(s.style, { position: 'fixed', inset: 'auto', top: top + 'px', left: row.left + 'px', width: row.width + 'px', height: row.height + 'px' });
+        moved = true;
+      }
+    }
+    if (!moved && s.getAttribute('style')) s.removeAttribute('style');
   }
   let tool = 'draw';
   let toolbar = null; // roving-focus helper of the main toolbar (set once the toolbar is built)
@@ -391,7 +516,8 @@ export function mountArena(root) {
   }
 
   // ---------- drawing ----------
-  function draw() {
+  function draw() { stripText = ''; drawField(); syncStrip(); syncLoupe(loupeTarget()); }
+  function drawField() {
     view.bg = getComputedStyle(root).getPropertyValue('--panel-2').trim() || '#eef0ec'; // margin follows light / dark
     if (drag || chain) forgetLines(state.track); // the track is being changed in place while drawing
     // the snap grid shows faintly while the field is being made with "Ô" on; never over a running robot
@@ -406,12 +532,12 @@ export function mountArena(root) {
     if (tool === 'obstacle') view.handles(boxHandleList(), editHover, drag?.kind === 'box' ? drag.h : null);
     if ((drag?.kind === 'handle' || drag?.kind === 'box') && drag.ptr) {
       const text = handleText(drag);
-      if (text) { if (coarse.matches) view.bubble(text, view.cssW / 2, 6, 'top'); else view.bubble(text, drag.ptr.px + 16, drag.ptr.py + 18); out('measure').textContent = text; }
+      if (text) { measureOut(text, drag.ptr.px + 16, drag.ptr.py + 18); out('measure').textContent = text; }
     }
     if (clickMode() && lineHover) drawLinePreview();
     if (tool === 'erase' && eraseHover) view.eraseMark(eraseHover.mark);
     if (tool === 'edit' && editSel) { const o = selObj(); if (o) view.selectMark(selRuns()); }
-    if (tool === 'edit') view.handles(editHandles(state.track), editHover, drag?.kind === 'handle' ? drag.h : null);
+    if (tool === 'edit') view.handles(shownHandles(state.track), editHover, drag?.kind === 'handle' ? drag.h : null, coarse.matches ? 1.5 : 1);
   }
   const startPose = () => { const s = state.track.start || { x: 0, y: 0 }; return { x: s.x, y: s.y, theta: (s.theta || 0) * Math.PI / 180 }; };
   // ---------- size and zoom: the whole field always fits the window, true to scale ----------
@@ -424,16 +550,25 @@ export function mountArena(root) {
   function refit() {
     if (root.hidden || !canvas.clientWidth) return;
     let maxH;
-    if (wide.matches) {
+    if (drawFull) {
+      // the whole screen: the field takes what the bars leave (its box is sized by the layout, not by the canvas)
+      const fw = $('.field-wrap'), others = [...fw.children].filter(el => el !== canvas && el.offsetParent && getComputedStyle(el).position === 'static');
+      maxH = Math.max(120, fw.clientHeight - others.reduce((h, el) => h + el.offsetHeight + parseFloat(getComputedStyle(el).marginTop || 0), 0));
+      split.style.removeProperty('--arena-h');
+    } else if (wide.matches) {
       const top = canvas.getBoundingClientRect().top + scrollY;
       const stagePad = 11; // stage padding + border under the canvas
-      maxH = Math.max(240, innerHeight - top - stagePad - BOTTOM_GAP);
+      // rows laid out under the field (a touch screen: the drawing buttons, the zoom row); none with a mouse
+      const below = $('.field-wrap').getBoundingClientRect().bottom - canvas.getBoundingClientRect().bottom;
+      maxH = Math.max(240, innerHeight - top - stagePad - below - BOTTOM_GAP);
       split.style.setProperty('--arena-h', Math.max(320, innerHeight - (split.getBoundingClientRect().top + scrollY) - BOTTOM_GAP) + 'px');
     } else {
-      maxH = Math.round(innerHeight * 0.75);
+      // a short screen (a phone turned sideways): the rows under the field stay in sight too
+      const below = innerHeight < 500 ? $('.field-wrap').getBoundingClientRect().bottom - canvas.getBoundingClientRect().bottom : 0;
+      maxH = Math.max(160, Math.round(innerHeight * 0.75) - below);
       split.style.removeProperty('--arena-h');
     }
-    view.fit(state.track, maxH); syncZoom(); draw();
+    view.fit(state.track, maxH, drawFull); syncZoom(); draw();
   }
   // also when the rows above the field change height (an options row with more fields, a two-line hint)
   const sizeWatch = new ResizeObserver(refit);
@@ -441,7 +576,10 @@ export function mountArena(root) {
   sizeWatch.observe($('.field-wrap'));
   for (const el of $('.field-wrap').parentElement.children) if (el !== $('.field-wrap')) sizeWatch.observe(el);
   document.fonts?.ready.then(refit);
-  addEventListener('resize', refit);
+  // a turned phone moves every point on screen: a finger's unplaced point is dropped (a phone's address bar showing or
+  // hiding changes only the height: kept)
+  let shownW = innerWidth;
+  addEventListener('resize', () => { if (innerWidth !== shownW) { shownW = innerWidth; cancelTouch(); } refit(); });
   wide.addEventListener('change', refit);
 
   function syncZoom() {
@@ -505,13 +643,20 @@ export function mountArena(root) {
   // first one had started (a stroke, a drag), so a pinch never leaves a scrap of line behind.
   const touches = new Map();
   let pinch = null;
+  // A pen (stylus) draws at once, outside "Vẽ trên sân" too. Once a pen is seen ("pen mode") fingers stop drawing: in
+  // the full-screen mode one finger moves the view and two fingers zoom; any finger while the pen is down is taken for
+  // the palm and ignored. A chip "Ngón tay vẽ: tắt" turns fingers back on (like Excalidraw's and tldraw's pen mode).
+  let penMode = false, penAt = -1e9; // when a pen last touched or left the field
+  const penDown = new Set();
   const mid = () => { const [a, b] = [...touches.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch') return;
+    if (e.pointerType !== 'touch' || penDown.size) return; // a palm under a drawing pen is not a pinch
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size !== 2) return;
     e.stopImmediatePropagation();
     if (drag) { drag = null; state.track = JSON.parse(shownSnap); syncSel(); }
+    eraseHover = null; // the eraser's mark of the first finger
+    if (tap) { tap = null; lineHover = null; } // the first finger's unplaced point
     pinch = mid(); canvas.setPointerCapture(e.pointerId); draw();
   }, true);
   canvas.addEventListener('pointermove', (e) => {
@@ -533,6 +678,41 @@ export function mountArena(root) {
   canvas.addEventListener('pointercancel', touchEnd, true);
   // the finger left over after a pinch must not start editing
   canvas.addEventListener('pointermove', (e) => { if (pinch?.lifted && touches.has(e.pointerId)) e.stopImmediatePropagation(); }, true);
+  // pen mode (after the two-finger handler, before the tools)
+  let fingerPan = null;
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
+    canvas.addEventListener(type, (e) => {
+      if (e.pointerType === 'pen') {
+        if (type === 'pointerdown') {
+          penAt = e.timeStamp; penDown.add(e.pointerId);
+          // the pen wins: whatever a finger (or the palm) had started is dropped
+          if (drag) { drag = null; state.track = JSON.parse(shownSnap); syncSel(); }
+          if (tap && tap.type === 'touch') { tap = null; lineHover = null; }
+          eraseHover = null; fingerPan = null;
+          if (!penMode) { penMode = true; syncPenChip(); }
+        } else if (type !== 'pointermove') { penDown.delete(e.pointerId); penAt = e.timeStamp; }
+        return;
+      }
+      if (e.pointerType !== 'touch' || !(penMode || penDown.size)) return;
+      e.stopImmediatePropagation(); // fingers do not work the tools now
+      if (penDown.size || pinch) { fingerPan = null; return; }
+      if (type === 'pointerdown') { fingerPan = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); }
+      else if (type === 'pointermove' && fingerPan?.id === e.pointerId) {
+        view.panBy(e.clientX - fingerPan.x, e.clientY - fingerPan.y); fingerPan.x = e.clientX; fingerPan.y = e.clientY; draw();
+      } else if (type !== 'pointermove') fingerPan = null;
+    }, true);
+  }
+  // a pen on the field never scrolls the page or zooms it on a double tap (iPad and Apple Pencil, as tldraw does)
+  // (a pointer event comes just before the touch event it makes: a touch right after a pen went down or up is the pen's.
+  // A finger later on is left alone, so the page scrolls under it as usual.)
+  for (const type of ['touchstart', 'touchend']) canvas.addEventListener(type, (e) => { if (penDown.size || e.timeStamp - penAt < 100) e.preventDefault(); }, { passive: false });
+  function syncPenChip() {
+    const b = $('[data-act="penoff"]');
+    b.hidden = !penMode;
+    (drawFull ? $('.df-top') : phoneWidth.matches ? out('chainslot') : chainHome).append(b); // with the drawing buttons
+    showHint();
+  }
+  $('[data-act="penoff"]').onclick = () => { penMode = false; syncPenChip(); };
   canvas.addEventListener('pointermove', (e) => {
     if (!panning || e.pointerId !== panning.id) return;
     e.stopImmediatePropagation();
@@ -566,17 +746,42 @@ export function mountArena(root) {
     erase: ['Rê lên vạch: phần sắp xoá sáng đỏ. Bấm để xoá; chọn Xoá một đoạn hay Xoá cả vạch ở hàng trên.', 'Xoá đoạn ở giữa thì vạch tách đôi. Lưới và vòng tròn xoá cả cái. Mỗi lần xoá là một bước hoàn tác (Ctrl+Z).'],
     finish: ['Bấm lên đường để đặt đích: vạch tự nằm cắt ngang đường. Kéo để dời.', 'Mỗi sân một đích; xe chạm vạch là về đích. Chưa đặt đích thì xe chỉ chạy thử, không tính hoàn thành. Bàn phím: mũi tên dời 10 mm, Q / E xoay 15° (thêm Shift: 1 mm, 1°), Delete xoá.'],
   };
+  // Touch screens: the same hints without keys, mouse buttons or hovering (none of them exist on a phone)
+  const TOUCH_HINTS = {
+    start: [HINTS.start[0], 'Xoay bắt góc mỗi 15°. Chạm chỗ khác trên sân để đưa xe tới đó.'],
+    obstacle: ['Kéo chỗ trống để thêm vật cản, kéo vật cản để dời. Chạm chọn rồi kéo tay nắm để đổi cỡ, xoay.',
+      'Xoay bắt mỗi 15°, cỡ bắt theo ô. Xoá: chạm × cạnh vật đang chọn.'],
+    lamp: [HINTS.lamp[0], 'Xoá: chạm × cạnh đèn đang chọn.'],
+    edit: ['Chạm một vạch để chọn, rồi kéo tay nắm của vạch đó.', 'Tay nắm: ô vuông dời điểm, chấm tròn đổi độ cong hay bán kính, hình thoi đổi tay nắm cong hay cỡ ô lưới. Nhấc ngón ra ngoài sân: trả về như cũ. Mỗi lần kéo là một bước hoàn tác.'],
+    erase: ['Chạm lên vạch: phần sẽ xoá sáng đỏ; nhấc ngón là xoá, nhấc ra ngoài sân là thôi.', 'Một đoạn hay Cả vạch: nút ở hàng dưới (hoặc trong Tuỳ chọn). Xoá đoạn ở giữa thì vạch tách đôi. Lưới và vòng tròn xoá cả cái. Mỗi lần xoá là một bước hoàn tác.'],
+    finish: [HINTS.finish[0], 'Mỗi sân một đích; xe chạm vạch là về đích. Chưa đặt đích thì xe chỉ chạy thử, không tính hoàn thành.'],
+  };
+  const stripWhere = () => (MEASURE_STRIP_AT === 'below' ? 'dưới' : 'trên');
+  // a finger touches, drags (the point follows, snapped) and lifts to place each point
+  const TOUCH_DRAW = { // first lines kept to two lines on a phone: a longer hint would push the field down mid-stroke
+    line: () => [chain ? 'Chạm, kéo, thả để đặt điểm tiếp. Xong: chạm lại điểm cuối.' : 'Chạm, kéo, thả để đặt từng điểm (từ ô đỏ: vẽ tiếp vạch đó).',
+      `Số đo hiện ở dải ${stripWhere()} sân khi ngón đang chạm. Xong nét: chạm lại điểm cuối, hoặc nút Xong nét. Nhấc ngón ra ngoài sân: bỏ điểm đang kéo. Nút Lùi điểm bỏ điểm vừa đặt.`],
+    arc: () => [chain ? 'Chạm, kéo, thả để đặt điểm cuối của cung (tự nối tiếp).' : 'Chạm, kéo, thả từ ô đỏ để nối cong từ một vạch có sẵn.',
+      `Đoạn đầu của vạch mới là đoạn thẳng. Bán kính cua hiện ở dải ${stripWhere()} sân; dưới 100 mm là cua gắt, dưới 75 mm quá gắt so với luật thi. Xong nét: chạm lại điểm cuối, hoặc nút Xong nét.`],
+    curve: () => [chain ? (chain.bend ? 'Chạm, kéo, thả để đặt điểm cuối của đường cong.' : 'Chạm, kéo, thả để đặt điểm uốn (đường cong kéo về phía nó).') : 'Chạm, kéo, thả để đặt điểm đầu của đường cong.',
+      'Mỗi đường cong cần thêm hai điểm: điểm uốn rồi điểm cuối. Nút Lùi điểm bỏ điểm vừa đặt.'],
+    circle: () => [shape ? 'Chạm, kéo, thả một điểm trên vòng để chốt bán kính.' : 'Chạm, kéo, thả để đặt tâm vòng tròn.',
+      'Hai bước: tâm, rồi một điểm trên vòng. Bán kính làm tròn theo bước lưới (hoặc 10 mm khi bật Độ dài).'],
+    grid: () => [!shape ? 'Chạm, kéo, thả để đặt một góc của lưới.' : shape.pts.length === 1 ? 'Chạm, kéo, thả để chốt chiều dài và hướng.' : 'Chạm, kéo, thả để chốt chiều rộng.',
+      'Số ô làm tròn theo ô. Ô lưới: gõ Dài và Rộng (mm) trong Tuỳ chọn; ổ khoá đóng thì Rộng luôn bằng Dài (ô vuông). Sân RoboCup Junior dùng ô 300 mm.'],
+  };
   // Shift has one meaning in every tool that places or drags something: free, no snapping (the eraser has nothing to snap)
   const SHIFT_NOTE = 'Giữ Shift: tự do, không bắt điểm.';
   function showHint() {
     showHint0();
     const h0 = out('hint');
-    if (tool !== 'erase' && h0.title && !/Shift/.test(h0.title)) h0.title += ' ' + SHIFT_NOTE;
-    const t = h0.title; out('hint2').textContent = t; $('[data-act="hintmore"]').hidden = !t; if (!t) { out('hint2').hidden = true; $('[data-act="hintmore"]').setAttribute('aria-expanded', 'false'); } }
+    if (tool !== 'erase' && !touchScreen.matches && h0.title && !/Shift/.test(h0.title)) h0.title += ' ' + SHIFT_NOTE;
+    const t = h0.title; out('hint2').textContent = t; $('[data-act="hintmore"]').hidden = !t; if (!t) { out('hint2').hidden = true; $('[data-act="hintmore"]').setAttribute('aria-expanded', 'false'); }
+    syncDrawFull(); }
   function showHint0() {
-    const h = out('hint');
+    const h = out('hint'), touch = touchScreen.matches;
     if (touchLocked && touchScreen.matches) {
-      h.textContent = 'Sân đang khoá: kéo một ngón là cuộn trang. Bấm "Mở khoá để vẽ" dưới sân để vẽ, sửa.';
+      h.textContent = 'Một ngón trên sân là cuộn trang. Chạm "Vẽ trên sân" dưới sân để vẽ, sửa.';
       h.title = ''; return;
     }
     if (tool === 'draw' && CLICK_MODES.has(drawMode)) {
@@ -591,14 +796,17 @@ export function mountArena(root) {
         grid: [!shape ? 'Bấm để đặt một góc của lưới.' : shape.pts.length === 1 ? 'Bấm để chốt chiều dài và hướng (số ô làm tròn theo ô).' : 'Bấm để chốt chiều rộng.',
           'Ô lưới: gõ Dài và Rộng (mm) ở hàng tuỳ chọn; ổ khoá đóng thì Rộng luôn bằng Dài (ô vuông), mở thì nhập riêng. Sân RoboCup Junior dùng ô 300 mm.'],
       }[drawMode];
-      h.textContent = H[0]; h.title = H[1];
+      const T = touch && TOUCH_DRAW[drawMode]?.();
+      h.textContent = T ? T[0] : H[0]; h.title = T ? T[1] : H[1];
     } else if (tool === 'draw') {
       h.textContent = (state.track.pieces.length ? 'Kéo ở chỗ trống để vẽ một vạch mới; bắt đầu kéo ở ô đỏ để vẽ tiếp vạch đó.'
         : 'Sân chưa có đường. Kéo trên sân để vẽ.') + STYLE_HINT[lineStyle];
-      h.title = 'Mỗi lần kéo là một nét; Hoàn tác (Ctrl+Z) bỏ thao tác vừa làm.';
-    } else { h.textContent = HINTS[tool][0]; h.title = HINTS[tool][1]; }
+      h.title = touch ? 'Mỗi lần kéo là một nét; nút Hoàn tác bỏ thao tác vừa làm.' : 'Mỗi lần kéo là một nét; Hoàn tác (Ctrl+Z) bỏ thao tác vừa làm.';
+    } else { const T = (touch && TOUCH_HINTS[tool]) || HINTS[tool]; h.textContent = T[0]; h.title = T[1]; }
+    if (touch) { h.textContent = touchWords(h.textContent); h.title = touchWords(h.title); }
   }
   function setTool(name) {
+    cancelTouch();
     if (chain && chain.t.pieces[chain.pi]?.segs.length > chain.n0) { finishChain(); toast('Đã xong nét đang vẽ.'); }
     if (chain || shape) finishChain();
     tool = name; sel = null;
@@ -736,7 +944,8 @@ export function mountArena(root) {
 
   // ---------- direct manipulation on the field (lamps, obstacles, start pose) ----------
   const listOf = (t, kind) => (kind === 'lamp' ? (t.lights ||= []) : (t.obstacles ||= []));
-  const LAMP_GRAB_PX = 16, X_PX = 14;
+  // pick distances, wider for a finger (a 44 px target)
+  const grabPx = () => (coarse.matches ? 22 : 16), xPx = () => (coarse.matches ? 22 : 14);
   const pxDist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
   function inPoly(x, y, pts) {
     let c = false;
@@ -752,7 +961,7 @@ export function mountArena(root) {
       let best = -1, bd = Infinity;
       (t.lights || []).forEach((L, i) => {
         const [cx, cy] = view.px(L.x, L.y), d = pxDist(px, py, cx, cy);
-        const inside = d <= Math.max(LAMP_GRAB_PX, L.r * view.scale);
+        const inside = d <= Math.max(grabPx(), L.r * view.scale);
         if (inside && d < bd) { bd = d; best = i; }
       });
       return best;
@@ -766,16 +975,16 @@ export function mountArena(root) {
     const item = listOf(state.track, sel.kind)[sel.i];
     if (!item) return false;
     const [hx, hy] = view.deleteHandle(sel.kind, item);
-    return pxDist(px, py, hx, hy) <= X_PX;
+    return pxDist(px, py, hx, hy) <= xPx();
   }
   /** A thing of another kind under the pointer (the car body, a lamp centre, a box): clicking it switches to its tool. */
-  function otherHit(t, x, y, px, py) {
+  function otherHit(t, x, y, px, py, finger = false) {
     if (tool !== 'lamp') {
-      const i = (t.lights || []).findIndex(L => { const [cx, cy] = view.px(L.x, L.y); return pxDist(px, py, cx, cy) <= LAMP_GRAB_PX; });
+      const i = (t.lights || []).findIndex(L => { const [cx, cy] = view.px(L.x, L.y); return pxDist(px, py, cx, cy) <= grabPx(); });
       if (i >= 0) return { kind: 'lamp', i };
     }
     if (tool !== 'obstacle') { const i = hitItem(t, 'obstacle', x, y); if (i >= 0) return { kind: 'obstacle', i }; }
-    if (tool !== 'start' && t.start && view.robotHit(state.robot, startPose(), x, y)) return { kind: 'start' };
+    if (tool !== 'start' && t.start && view.robotHit(state.robot, startPose(), x, y, finger ? 0 : 8)) return { kind: 'start' };
     if (tool !== 'finish' && t.finish && view.finishHit(t.finish, x, y)) return { kind: 'finish' };
     return null;
   }
@@ -801,6 +1010,7 @@ export function mountArena(root) {
     }
     syncLamp(sel && sel.kind === 'lamp' ? item : null);
     syncFinish();
+    syncDrawFull();
     const s = state.track.start || { x: 0, y: 0, theta: 0 };
     val('sx').value = s.x; val('sy').value = s.y; val('sth').value = s.theta || 0;
   }
@@ -886,7 +1096,10 @@ export function mountArena(root) {
   let lengthStep = (() => { try { return lenStepOf(localStorage.getItem(LEN_KEY) ?? LENGTH_STEP); } catch { return LENGTH_STEP; } })();
   let gridStep = (() => { const v = Number(localStorage.getItem(GRID_KEY) ?? 10); return [0, 10, 20, 50, 100].includes(v) ? v : 10; })();
   const snaps = (() => { try { return { end: true, angle: true, length: false, grid: true, ...JSON.parse(localStorage.getItem(SNAP_KEY) || '{}') }; } catch { return { end: true, angle: true, length: false, grid: true }; } })();
-  const gridOn = e => gridStep > 0 && snaps.grid && !e?.shiftKey;
+  // Shift with a mouse, or the snap switch of the full-screen drawing mode turned off: free, no snapping
+  let snapAll = true;
+  const freeOf = e => !!e?.shiftKey || !snapAll;
+  const gridOn = e => gridStep > 0 && snaps.grid && !freeOf(e);
   function snapE(v, e) { return gridOn(e) ? Math.round(v / gridStep) * gridStep : Math.round(v); }
 
   /** Line style the next stroke takes: the one picked in the options row (a new stroke keeps it). */
@@ -921,7 +1134,7 @@ export function mountArena(root) {
   /**
    * Measuring bubble while drawing: length of this stroke (mm), and how much it turns from the line before it
    * (degrees, + = to the left); the first line gives its heading instead. Next to the pointer; on a touch screen at the
-   * top of the field, so the finger does not hide it. A small mark shows the grid point the stroke will end on.
+   * strip outside the field, so the finger does not hide it. A small mark shows the grid point the stroke will end on.
    */
   function drawMeasure(d) {
     const pts = [d.start, ...d.seg.points], p = d.ptr;
@@ -935,14 +1148,14 @@ export function mountArena(root) {
     const text = `Dài ${Math.round(len)} mm · ${turn}` + (p.snap ? ` · ô ${gridStep} mm` : ' · tự do');
     const [mx, my] = view.px(p.gx, p.gy);
     view.snapMark(mx, my, p.snap);
-    if (coarse.matches) view.bubble(text, view.cssW / 2, 6, 'top');
-    else view.bubble(text, p.px + 16, p.py + 18);
+    measureOut(text, p.px + 16, p.py + 18);
     out('measure').textContent = text;
   }
 
   // ---------- way of drawing and snap switches ----------
   let drawMode = 'hand';
   function setMode(m) {
+    cancelTouch();
     if (chain && chain.t.pieces[chain.pi]?.segs.length > chain.n0) { finishChain(); toast('Đã xong nét đang vẽ.'); }
     if (chain || shape) finishChain();
     drawMode = m; lineHover = null;
@@ -1014,7 +1227,7 @@ export function mountArena(root) {
     }
     const r = snapPoint([x, y], pen, before, snapEnds(t), {
       end: snaps.end, angle, length: snaps.length, lengthStep, grid: snaps.grid, gridStep,
-      endTol: END_TOL_PX / view.scale, free: !!e?.shiftKey,
+      endTol: (e?.pointerType && e.pointerType !== 'mouse' ? END_SNAP_TOUCH_PX : END_TOL_PX) / view.scale, free: freeOf(e),
     });
     // a press in the grey margin around the field lands on the field's edge
     const cx = Math.max(0, Math.min(t.size.w, r.x)), cy = Math.max(0, Math.min(t.size.h, r.y));
@@ -1025,14 +1238,51 @@ export function mountArena(root) {
     return r;
   }
   function lineMove(e, x, y, px, py) { lineHover = { ...linePoint(e, x, y), px, py }; draw(); }
-  function lineDown(e, px, py) { tap = { id: e.pointerId, px, py }; canvas.setPointerCapture(e.pointerId); }
-  // the point is placed on release (a tap on a phone; a pinch with two fingers places nothing)
+  // A press places its point on release. The mouse clicks (a press dragged more than 12 px places nothing). A finger or a
+  // pen touches, drags and lifts: the point under it follows (snapped) and is placed where it lifts, or where it came
+  // down for a tap; a tap on the last point of an open stroke finishes it. Lifting off the field, a second finger,
+  // the browser taking the touch, or a change of tool drops the unplaced point; the points placed before stay.
+  function lineDown(e, px, py) {
+    tap = { id: e.pointerId, px, py, type: e.pointerType, samples: [[e.timeStamp, px, py]], path: 0 };
+    canvas.setPointerCapture(e.pointerId);
+  }
+  /** Adds a finger's moves (every one the browser merged into this event, where it says) to the open touch. */
+  function tapSamples(e) {
+    const r = canvas.getBoundingClientRect();
+    for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
+      const s = [c.timeStamp, c.clientX - r.left, c.clientY - r.top], last = tap.samples.at(-1);
+      tap.path += Math.hypot(s[1] - last[1], s[2] - last[2]);
+      tap.samples.push(s);
+    }
+    // only the last moments matter for the lift
+    while (tap.samples.length > 2 && tap.samples[1][0] < e.timeStamp - 400) tap.samples.shift();
+  }
+  function cancelTouch() {
+    if (!tap || tap.type === 'mouse') return;
+    tap = null; lineHover = null; draw();
+  }
+  canvas.addEventListener('pointercancel', (e) => { if (tap?.id === e.pointerId) cancelTouch(); });
   canvas.addEventListener('pointerup', (e) => {
     if (!tap || tap.id !== e.pointerId || !clickMode()) { tap = null; return; }
-    const r = canvas.getBoundingClientRect(), moved = pxDist(e.clientX - r.left, e.clientY - r.top, tap.px, tap.py);
+    const r = canvas.getBoundingClientRect(), t = tap;
+    if (t.type === 'mouse') {
+      tap = null;
+      if (pxDist(e.clientX - r.left, e.clientY - r.top, t.px, t.py) > 12) return;
+      const { x, y, px, py } = at(e);
+      lineHover = { ...linePoint(e, x, y), px, py };
+      press([lineHover.x, lineHover.y]);
+      return;
+    }
+    tapSamples(e);
     tap = null;
-    if (moved > 12) return;
-    const { x, y, px, py } = at(e);
+    const ux = e.clientX - r.left, uy = e.clientY - r.top;
+    if (ux < 0 || uy < 0 || ux > r.width || uy > r.height) { lineHover = null; draw(); return; } // lifted off the field
+    if (isTap(t.path) && chain && !chain.bend) {
+      const [ex, ey] = view.px(chain.pen[0], chain.pen[1]);
+      if (pxDist(t.px, t.py, ex, ey) <= FINISH_TAP_PX) { lineHover = null; finishChain(); return; }
+    }
+    const [px, py] = isTap(t.path) ? [t.px, t.py] : stablePoint(t.samples, e.timeStamp);
+    const [x, y] = view.world(px, py).map(v => Math.round(v));
     lineHover = { ...linePoint(e, x, y), px, py };
     press([lineHover.x, lineHover.y]);
   });
@@ -1115,10 +1365,128 @@ export function mountArena(root) {
     syncChain();
     commit(c.t);
   }
+  // On a phone the options drawer is closed while drawing, and on any touch screen the field may fill the screen:
+  // "Lùi điểm" and "Xong nét" move right under the field
+  const phoneWidth = matchMedia('(max-width: 600px), (pointer: coarse)');
+  const chainHome = out('chainacts').parentElement;
+  function placeChainActs() { (drawFull ? out('dfbottom') : phoneWidth.matches ? out('chainslot') : chainHome).append(out('chainacts')); if (penMode) syncPenChip(); }
+  placeChainActs();
+  phoneWidth.addEventListener('change', placeChainActs);
   function syncChain() {
     out('chainacts').hidden = !(chain || shape);
     if (tool === 'draw') showHint();
+    syncDrawFull();
   }
+
+  // ---------- touch screens: "Vẽ trên sân", the field over the whole screen ----------
+  // Outside it one finger scrolls the page (the field is locked); inside it the page does not move and one finger
+  // always works the tool, two fingers move and zoom the field. From the top: ✕, the tool in use (opens a sheet with
+  // the tools, their options and the snap switches), undo, redo; the numbers strip (the hint while no finger is down);
+  // the field; at the bottom, in reach of the thumb, Lùi điểm · Bắt (all snapping on or off) · Xong nét. No Fullscreen
+  // API (an iPhone has none): a fixed layer. The phone's Back leaves it (a history entry), so does Esc.
+  const stage = $('.stage');
+  const sheetParts = [$('.main-tools'), $('#ar-opts'), out('snaprow')];
+  const sheetHomes = sheetParts.map(el => { const mark = document.createComment(''); el.before(mark); return mark; });
+  let optsWasOpen = false;
+  function setDrawFull(on, fromHistory = false) {
+    if (on === drawFull) return;
+    cancelTouch();
+    fingers.clear(); fingerAt = null; // no finger counts across the switch (the strip and the magnifier go)
+    let finished = false;
+    if (!on && (chain || shape)) {
+      finished = !!(chain && chain.t.pieces[chain.pi]?.segs.length > chain.n0);
+      finishChain();
+    }
+    drawFull = on;
+    touchLocked = !on && touchScreen.matches;
+    stage.classList.toggle('draw-full', on);
+    document.documentElement.classList.toggle('no-scroll', on);
+    $('.df-top').hidden = out('dfbottom').hidden = !on;
+    if (on) {
+      optsWasOpen = stage.classList.contains('opts-open');
+      stage.classList.add('opts-open');
+      for (const el of sheetParts) out('dfsheetbody').append(el);
+      stage.setAttribute('role', 'dialog'); stage.setAttribute('aria-modal', 'true'); stage.setAttribute('aria-label', 'Vẽ trên sân');
+      if (!fromHistory) history.pushState({ ...(history.state || {}), drawFull: ++dfMark }, '');
+    } else {
+      setSheet(false);
+      sheetParts.forEach((el, i) => sheetHomes[i].after(el));
+      stage.classList.toggle('opts-open', optsWasOpen);
+      stage.removeAttribute('role'); stage.removeAttribute('aria-modal'); stage.removeAttribute('aria-label');
+      if (!fromHistory && history.state?.drawFull === dfMark) history.back();
+    }
+    applyTouchLock(); placeChainActs(); syncPenChip(); syncDrawFull();
+    refit(); syncStrip(); syncLoupe(null);
+    if (finished) toast('Đã xong nét đang vẽ.'); // once the page is laid out again, so the notice sits over the field
+    if (on) $('[data-act="dfclose"]').focus();
+    else { canvas.scrollIntoView({ block: 'center' }); root.querySelector('[data-act="touchlock"]').focus({ preventScroll: true }); }
+  }
+  function setSheet(open) {
+    $('.df-sheet').hidden = $('.df-scrim').hidden = !open;
+    $('[data-act="dfsheet"]').setAttribute('aria-expanded', String(open));
+    if (open) $('[data-act="dfsheetclose"]').focus();
+  }
+  const TOOL_NAMES = { draw: 'Vẽ', edit: 'Sửa', erase: 'Tẩy', start: 'Xe', finish: 'Đích', obstacle: 'Vật cản', lamp: 'Đèn' };
+  /** The name of the tool in use on the top bar; the bottom bar: the drawing buttons, or a way to this tool's options. */
+  function syncDrawFull() {
+    if (!drawFull) return;
+    const mode = DRAW_MODES.find(m => m.mode === drawMode);
+    // (with the pen's button on the top bar there is room only for the short name)
+    out('dftool').textContent = tool === 'draw' ? (penMode ? (mode ? mode.text : 'Vẽ') : `Vẽ · ${mode ? mode.text : ''}`) : TOOL_NAMES[tool];
+    out('dfbottom').classList.toggle('drawing', tool === 'draw');
+    const idle = !(chain || shape);
+    for (const b of out('chainacts').querySelectorAll('button')) b.setAttribute('aria-disabled', String(idle));
+    syncDfCtx();
+  }
+  // The bottom bar of the other tools: their own buttons (the same ones as in the options, pressed for you), and arrows
+  // that move the chosen thing 10 mm (the arrow keys of a keyboard), so nothing needs a drag (WCAG 2.5.7).
+  const ARROWS = [['ArrowLeft', '←', 'Dời sang trái 10 mm'], ['ArrowUp', '↑', 'Dời lên 10 mm'], ['ArrowDown', '↓', 'Dời xuống 10 mm'], ['ArrowRight', '→', 'Dời sang phải 10 mm']];
+  let dfCtxKey = '';
+  function syncDfCtx() {
+    const box = out('dfctx'), item = sel && listOf(state.track, sel.kind)[sel.i];
+    let acts = [], arrows = false;
+    if (tool === 'edit' && editSel) acts = [['[data-act="es-del"]', 'Xoá đoạn này']];
+    else if (tool === 'erase') acts = [['[data-erase="seg"]', 'Một đoạn', 'pressed'], ['[data-erase="piece"]', 'Cả vạch', 'pressed']];
+    else if (tool === 'start') { acts = [['[data-rot="-15"]', '⟲ 15°', 'Xoay trái 15°'], ['[data-rot="15"]', '⟳ 15°', 'Xoay phải 15°']]; arrows = true; }
+    else if (tool === 'finish' && state.track.finish) { acts = [['[data-frot="-15"]', '⟲ 15°', 'Xoay trái 15°'], ['[data-frot="15"]', '⟳ 15°', 'Xoay phải 15°'], ['[data-act="delfinish"]', 'Xoá', 'Xoá đích']]; arrows = true; }
+    else if ((tool === 'lamp' || tool === 'obstacle') && item) { acts = [['[data-act="delsel"]', 'Xoá', sel.kind === 'lamp' ? 'Xoá đèn này' : 'Xoá vật cản này']]; arrows = true; }
+    const key = JSON.stringify([tool, acts, arrows, acts.map(a => a[2] === 'pressed' ? $(a[0]).getAttribute('aria-pressed') : '')]);
+    out('dfbottom').classList.toggle('has-ctx', acts.length > 0);
+    if (key === dfCtxKey) return;
+    dfCtxKey = key;
+    box.innerHTML = acts.map(([q, text, how], i) => `<button type="button" data-proxy="${i}"${how === 'pressed' ? ` aria-pressed="${$(q).getAttribute('aria-pressed')}"` : how ? ` aria-label="${how}"` : ''}>${text}</button>`).join('')
+      + (arrows ? ARROWS.map(([k, a, label]) => `<button type="button" class="df-arrow" data-key="${k}" aria-label="${label}">${a}</button>`).join('') : '');
+    box.querySelectorAll('[data-proxy]').forEach(b => { b.onclick = () => { $(acts[b.dataset.proxy][0]).click(); dfCtxKey = ''; syncDfCtx(); }; });
+    box.querySelectorAll('[data-key]').forEach(b => { b.onclick = () => canvas.dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.key, bubbles: true, cancelable: true })); });
+  }
+  $('[data-act="dfclose"]').onclick = () => setDrawFull(false);
+  $('[data-act="dfsheet"]').onclick = () => setSheet($('.df-sheet').hidden);
+  $('[data-act="dfopts"]').onclick = () => setSheet(true);
+  $('[data-act="dfsheetclose"]').onclick = () => { setSheet(false); $('[data-act="dfsheet"]').focus(); };
+  $('[data-act="dfscrim"]').onclick = () => setSheet(false);
+  $('[data-act="dfundo"]').onclick = () => $('[data-act="undo"]').click();
+  $('[data-act="dfredo"]').onclick = () => $('[data-act="redo"]').click();
+  // choosing a tool or a way of drawing closes the sheet (after the choice is made)
+  out('dfsheetbody').addEventListener('click', (e) => { if (drawFull && e.target.closest('[data-tool], [data-mode]')) setTimeout(() => setSheet(false)); });
+  // each time in gets its own mark: a page reloaded while inside keeps an old mark in its history entry
+  let dfMark = 0;
+  if (history.state?.drawFull) history.replaceState({ ...history.state, drawFull: 0 }, '');
+  addEventListener('popstate', () => { if (drawFull && history.state?.drawFull !== dfMark) setDrawFull(false, true); });
+  document.addEventListener('keydown', (e) => {
+    if (!drawFull || e.key !== 'Escape') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!$('.df-sheet').hidden) setSheet(false); else setDrawFull(false);
+  }, true);
+  // keyboard focus stays inside while the layer covers the page
+  document.addEventListener('focusin', (e) => { if (drawFull && !stage.contains(e.target)) $('[data-act="dfclose"]').focus(); });
+  // the snap master switch: off = free, as holding Shift with a mouse
+  $('[data-act="snapall"]').onclick = (e) => {
+    snapAll = !snapAll;
+    e.currentTarget.setAttribute('aria-pressed', String(snapAll));
+    out('snapall').textContent = snapAll ? 'Bắt: bật' : 'Bắt: tắt';
+    draw();
+  };
+  globalThis.visualViewport?.addEventListener('resize', () => { if (drawFull) refit(); });
 
   // --- shapes: circle (centre, radius), grid (corner, width + direction, depth) ---
   function shapeParts(p) {
@@ -1175,8 +1543,27 @@ export function mountArena(root) {
   for (const k of ['cellu', 'cellv']) val(k).addEventListener('change', () => { val(k).value = String(cellOf(k)); if (cellLock) val(k === 'cellu' ? 'cellv' : 'cellu').value = val(k).value; });
   syncCellLock();
 
-  $('[data-act="backpt"]').onclick = () => { backPoint(); canvas.focus(); };
-  $('[data-act="donechain"]').onclick = () => { finishChain(); canvas.focus(); };
+  // A finger acts on release: right after a drag on the field the browser may take the next tap to stop the "fling"
+  // and send no click for about a second. The click that may still follow is then ignored; mouse and keys use click.
+  // Any click at that spot shortly after is swallowed too, whatever is there by then (the buttons hide when done).
+  let swallow = { until: -1e9, x: 0, y: 0 };
+  root.addEventListener('click', (e) => {
+    if (e.timeStamp < swallow.until && Math.hypot(e.clientX - swallow.x, e.clientY - swallow.y) < 40) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  for (const [act, run] of [['backpt', backPoint], ['donechain', finishChain]]) {
+    const b = $(`[data-act="${act}"]`);
+    let tappedAt = -1e9;
+    b.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse' || b.hidden) return;
+      const r = b.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return; // slid off: no press
+      tappedAt = e.timeStamp; swallow = { until: e.timeStamp + 400, x: e.clientX, y: e.clientY }; run();
+    });
+    b.addEventListener('click', (e) => {
+      if (e.timeStamp - tappedAt < 1500) return; // the same tap, already done on release
+      run(); canvas.focus();
+    });
+  }
   // the browser's menu never opens on the field (in every tool); while drawing by presses a right press takes a point back
   canvas.addEventListener('contextmenu', (e) => { e.preventDefault(); if (clickMode()) backPoint(); });
   // keys while drawing by presses (unless a text box has the focus)
@@ -1256,7 +1643,7 @@ export function mountArena(root) {
         if (chain.bend) { const [bx, by] = P(chain.bend); view.snapMark(bx, by, true); }
         extra = radiusText(nx.r);
       } else { const [ax, ay] = P(chain.pen); view.previewLine(ax, ay, mx, my, w, st.style); }
-      const ty = chain.typed, cur = f => (ty.field === f && drawMode === 'line' ? '▌' : '');
+      const ty = chain.typed, cur = f => (ty.field === f && drawMode === 'line' && !coarse.matches ? '▌' : ''); // a phone types no lengths here
       const len = ty.len ? `${ty.len}${cur('len')}` : `${Math.round(h.len || 0)}${cur('len')}`;
       const turnVal = ty.ang ? ty.ang : h.turn === null || h.turn === undefined ? Math.round(h.dir || 0) : Math.round(h.turn);
       const turn = chain.before === null ? `Hướng ${turnVal}${cur('ang')}°` : `Quay ${turnVal > 0 && !ty.ang ? '+' : ''}${turnVal}${cur('ang')}°`;
@@ -1266,13 +1653,13 @@ export function mountArena(root) {
       else if (drawMode === 'arc') text = (chain.before === null ? `Đoạn đầu là đoạn thẳng (từ điểm thứ hai mới nối cong) · Dài ${len} mm` : nx ? `Cung nối tiếp` : 'Cung quay gần trọn vòng') + `${extra} · ${kindText}`;
       else text = (chain.bend ? 'Bấm điểm cuối của đường cong' : 'Bấm điểm uốn') + `${extra} · ${kindText}`;
       // a second line says how to finish: the stroke goes on press after press until the user ends it
-      // (a chain always holds at least its first point, so there is always one to take back; a touch screen has the
-      // "Lùi điểm" button instead of a right press)
-      text += coarse.matches ? '\nXong nét: chạm đúp, hoặc nút Xong nét' : '\nXong nét: Enter hoặc bấm đúp\nLùi điểm: chuột phải hoặc Backspace';
+      // (a chain always holds at least its first point, so there is always one to take back); a touch screen shows the
+      // "Lùi điểm" and "Xong nét" buttons instead
+      if (!coarse.matches) text += '\nXong nét: Enter hoặc bấm đúp\nLùi điểm: chuột phải hoặc Backspace';
     } else if (shape) {
       const parts = shapeParts([h.x, h.y]), piece = { ...parts, width: st.width, ink: st.ink, style: 'solid' };
       for (const run of flattenPiece(piece)) view.previewPath(run.pts.map(P), w, st.style === 'none' ? 'solid' : st.style);
-      if (shape.kind === 'circle') text = `Tròn · R ${parts.circle.r_mm} mm${radiusText(parts.circle.r_mm)}`;
+      if (shape.kind === 'circle') text = `Tròn${radiusText(parts.circle.r_mm)}`; // radiusText starts with " · R … mm"
       else {
         const g = parts.grid;
         const [cu, cv] = gridCell(g);
@@ -1286,7 +1673,7 @@ export function mountArena(root) {
     const pen = chain ? (chain.bend || chain.pen) : shape?.pts.at(-1);
     if (h.kind === 'angle' && pen) { const [ax, ay] = P(pen); view.angleRay(ax, ay, mx, my); }
     view.snapMark(mx, my, h.kind !== 'free', h.kind);
-    if (coarse.matches) view.bubble(text, view.cssW / 2, 6, 'top'); else view.bubble(text, h.px + 16, h.py + 18);
+    measureOut(text, h.px + 16, h.py + 18);
     out('measure').textContent = text.replaceAll('\n', '. ');
   }
 
@@ -1295,7 +1682,7 @@ export function mountArena(root) {
   // of a line splits it in two. Circles and grids are erased whole: a grid is one object you can resize with its
   // handles, cutting single lines out of it would turn it into loose lines and lose that.
   let eraseHover = null, wholePiece = false;
-  const ERASE_PX = 10;
+  const ERASE_PX = 10, ERASE_TOUCH_PX = 16; // reach of the eraser around the pointer: wider under a finger
   // the second line of the hint (shortcuts and details) opens on demand: a tooltip alone is out of reach by touch
   $('[data-act="hintmore"]').onclick = (ev) => {
     const open = out('hint2').hidden; out('hint2').hidden = !open; ev.currentTarget.setAttribute('aria-expanded', String(open));
@@ -1316,11 +1703,11 @@ export function mountArena(root) {
   function eraseTarget(e, x, y, px, py, linesOnly = false) {
     const t = state.track, whole = !linesOnly && wholePiece;
     if (!linesOnly && t.finish && view.finishHit(t.finish, x, y)) return { kind: 'finish', mark: { finish: t.finish } };
-    const li = linesOnly ? -1 : (t.lights || []).findIndex(L => { const [cx, cy] = view.px(L.x, L.y); return pxDist(px, py, cx, cy) <= LAMP_GRAB_PX; });
+    const li = linesOnly ? -1 : (t.lights || []).findIndex(L => { const [cx, cy] = view.px(L.x, L.y); return pxDist(px, py, cx, cy) <= grabPx(); });
     if (li >= 0) return { kind: 'lamp', i: li, mark: { lamp: t.lights[li] } };
     const runs = flattenTrack(t);
     if (runs.length) {
-      const tol = ERASE_PX / view.scale;
+      const tol = (isFinger(e) ? ERASE_TOUCH_PX : ERASE_PX) / view.scale;
       const n = new LineIndex(runs).nearest(x, y, tol + 25);
       if (n.dist !== Infinity) {
         const run = runs[n.run], st = run.seg[n.i];
@@ -1335,8 +1722,7 @@ export function mountArena(root) {
     if (oi >= 0) return { kind: 'obstacle', i: oi, mark: { obstacle: t.obstacles[oi] } };
     return null;
   }
-  function eraseAt(e, x, y, px, py) {
-    const target = eraseTarget(e, x, y, px, py);
+  function eraseAt(e, x, y, px, py, target = eraseTarget(e, x, y, px, py)) {
     if (!target) return;
     let t;
     if (target.kind === 'seg') t = eraseSegment(state.track, target.pi, target.si);
@@ -1356,7 +1742,7 @@ export function mountArena(root) {
   // ---------- edit: choose a segment and change its style, ink, width (e.g. turn a gap back into a line) ----------
   let editSel = null; // {pi, si} (si = -1: a circle or a grid, the whole piece)
   function editSelTarget(e, x, y, px, py) {
-    const t = eraseTarget(null, x, y, px, py, true);
+    const t = eraseTarget(e, x, y, px, py, true); // a finger reaches a little wider
     return t && (t.kind === 'seg' || t.kind === 'piece') ? { pi: t.pi, si: t.kind === 'seg' ? t.si : -1, mark: t.mark } : null;
   }
   function selObj(t = state.track) {
@@ -1374,6 +1760,7 @@ export function mountArena(root) {
     if (!o) editSel = null;
     out('esprops').hidden = !editSel;
     out('esinfo').hidden = !!editSel;
+    syncDrawFull();
     if (!o) return;
     const seg = o.seg || {}, piece = o.piece || o;
     val('es-style').value = seg.style || piece.style || 'solid';
@@ -1436,9 +1823,12 @@ export function mountArena(root) {
     });
     return out;
   }
+  // On a touch screen only the selected piece shows its handles (tap a line first): on a small field the handles of
+  // pieces close together would overlap under a finger. With a mouse, every handle as before.
+  const shownHandles = t => (!coarse.matches ? editHandles(t) : editSel ? editHandles(t).filter(h => h.pi === editSel.pi) : []);
   function handleAt(px, py) {
     let best = null, bd = handlePx();
-    for (const h of editHandles(state.track)) {
+    for (const h of shownHandles(state.track)) {
       const [hx, hy] = view.px(h.x, h.y), d = pxDist(px, py, hx, hy);
       if (d <= bd) { bd = d; best = h; }
     }
@@ -1459,10 +1849,10 @@ export function mountArena(root) {
       const seg = (a, b, sg) => (a && b && sg?.line ? ` · đoạn ${mm(Math.hypot(b.x - a.x, b.y - a.y))}` : '');
       return `Điểm x ${mm(here.x)}, y ${mm(here.y)}${seg(prev, here, p.segs[h.vi])}${seg(here, next, p.segs[h.vi + 1])}${snapTxt}`;
     }
-    if (h.type === 'mid') { const sg = p.segs[h.si], g = arcGeometry(segStarts(p)[h.si], sg.arc, sg.bulge || 0); return g ? `Cung R ${mm(g.r)}${radiusText(g.r)}` : 'Thẳng (không cong)'; }
+    if (h.type === 'mid') { const sg = p.segs[h.si], g = arcGeometry(segStarts(p)[h.si], sg.arc, sg.bulge || 0); return g ? `Cung${radiusText(g.r)}` : 'Thẳng (không cong)'; }
     if (h.type === 'c1' || h.type === 'c2') { const sg = p.segs[h.si], r = cubicMinRadius(segStarts(p)[h.si], sg.cubic[0], sg.cubic[1], sg.cubic[2]); return `Đường cong · R nhỏ nhất ${isFinite(r) ? mm(r) : '∞'}${radiusText(r)}`; }
     if (h.type === 'cc') return `Tâm x ${mm(p.circle.center[0])}, y ${mm(p.circle.center[1])}${snapTxt}`;
-    if (h.type === 'cr') return `Vòng tròn R ${mm(p.circle.r_mm)}${radiusText(p.circle.r_mm)}`;
+    if (h.type === 'cr') return `Vòng tròn${radiusText(p.circle.r_mm)}`;
     const g = p.grid;
     if (h.type === 'go') return `Góc lưới x ${mm(g.origin[0])}, y ${mm(g.origin[1])}${snapTxt}`;
     const [cu, cv] = gridCell(g);
@@ -1543,23 +1933,41 @@ export function mountArena(root) {
     const { x, y, px, py, gx, gy } = at(e);
     const t = clone(state.track);
     // Click straight on a thing to pick it, whatever tool is on (not while drawing: lines may cross lamps and boxes).
-    if (tool !== 'draw' && tool !== 'erase' && !hitDelete(px, py)) {
-      const other = otherHit(t, x, y, px, py);
+    // A finger only while placing things (Xe, Đích, Vật cản, Đèn), touching the thing itself (the car's body, no
+    // slack), and it says so with a way back; in Sửa a finger always works on the lines (they run under the car and
+    // the flag of the sample field, so a finger meant for a line used to move the car).
+    const finger = isFinger(e), PLACING = ['start', 'finish', 'lamp', 'obstacle'];
+    if (tool !== 'draw' && tool !== 'erase' && !hitDelete(px, py) && (!finger || PLACING.includes(tool))) {
+      const other = otherHit(t, x, y, px, py, finger);
       if (other) {
+        if (finger) {
+          const was = tool, before = shownSnap;
+          switchNote = { text: `Đã chuyển sang ${TOOL_NAMES[other.kind]}.`, undo: () => { if (shownSnap !== before) travel(-1); setTool(was); } };
+        }
         setTool(other.kind);
         if (other.kind === 'start') { const s = t.start; drag = { kind: 'move-start', t, dx: s.x - x, dy: s.y - y }; }
         else if (other.kind === 'finish') drag = { kind: 'move-finish', t, dx: t.finish.x - x, dy: t.finish.y - y };
         else { sel = { kind: other.kind, i: other.i }; drag = { kind: 'move-item', t, x, y, orig: clone(listOf(t, other.kind)[other.i]), moved: false }; }
+        drag.finger = isFinger(e);
         canvas.setPointerCapture(e.pointerId);
         state.track = drag.t; syncSel(); draw();
         return;
       }
     }
-    if (clickMode()) { lineDown(e, px, py); return; }
-    if (tool === 'erase') { eraseAt(e, x, y, px, py); return; }
+    // a finger has no hover: the preview and its numbers jump to where it lands
+    if (clickMode()) { lineDown(e, px, py); if (e.pointerType !== 'mouse') lineMove(e, x, y, px, py); return; }
+    // the eraser: a mouse press erases at once (it showed what while hovering); a finger lights up what it would erase,
+    // follows the finger, and erases on the lift (lifting off the field erases nothing)
+    if (tool === 'erase') {
+      if (!isFinger(e)) { eraseAt(e, x, y, px, py); return; }
+      drag = { kind: 'erase', t: state.track, finger: true };
+      eraseHover = eraseTarget(e, x, y, px, py);
+      canvas.setPointerCapture(e.pointerId); draw();
+      return;
+    }
     if (tool === 'edit') {
       const h = handleAt(px, py);
-      if (h) { drag = { kind: 'handle', h, base: clone(state.track), t: clone(state.track) }; canvas.setPointerCapture(e.pointerId); state.track = drag.t; draw(); }
+      if (h) { drag = { kind: 'handle', h, base: clone(state.track), t: clone(state.track), finger: isFinger(e), samples: [[e.timeStamp, px, py]] }; canvas.setPointerCapture(e.pointerId); state.track = drag.t; draw(); }
       else { const s2 = editSelTarget(e, x, y, px, py); editSel = s2 ? { pi: s2.pi, si: s2.si } : null; syncEditSel(); draw(); }
       return;
     }
@@ -1581,7 +1989,7 @@ export function mountArena(root) {
       const s = t.start || (t.start = { x, y, theta: 0 });
       const pose = startPose();
       const [hx, hy] = view.rotateHandle(state.robot, pose);
-      if (pxDist(px, py, hx, hy) <= 16) drag = { kind: 'rotate', t };
+      if (pxDist(px, py, hx, hy) <= (coarse.matches ? 22 : 16)) drag = { kind: 'rotate', t };
       else if (view.robotHit(state.robot, pose, x, y)) drag = { kind: 'move-start', t, dx: s.x - x, dy: s.y - y };
       else { s.x = clampX(gx); s.y = clampY(gy); drag = { kind: 'move-start', t, dx: 0, dy: 0 }; }
     } else if (tool === 'finish') {
@@ -1611,12 +2019,15 @@ export function mountArena(root) {
         drag = { kind: 'obstacle', t, x: gx, y: gy };
       }
     }
+    if (drag) drag.finger = isFinger(e);
     canvas.setPointerCapture(e.pointerId);
     state.track = drag.t; syncSel(); draw();
   });
   canvas.addEventListener('pointermove', (e) => {
     const { x, y, px, py, gx, gy } = at(e);
-    if (!drag && clickMode()) { lineMove(e, x, y, px, py); return; }
+    if (drag?.kind === 'erase') { eraseHover = eraseTarget(e, x, y, px, py); draw(); return; }
+    if (drag?.kind === 'handle' && drag.finger) { drag.samples.push([e.timeStamp, px, py]); while (drag.samples.length > 2 && drag.samples[1][0] < e.timeStamp - 400) drag.samples.shift(); }
+    if (!drag && clickMode()) { if (tap?.id === e.pointerId && tap.type !== 'mouse') tapSamples(e); lineMove(e, x, y, px, py); return; }
     if (!drag && tool === 'erase') { eraseHover = eraseTarget(e, x, y, px, py); canvas.style.cursor = eraseHover ? 'pointer' : 'default'; draw(); return; }
     if (!drag && tool === 'edit') { const h = handleAt(px, py); editHover = h; canvas.style.cursor = h ? 'move' : 'default'; draw(); return; }
     if (drag?.kind === 'handle') { drag.ptr = { px, py, snap: gridOn(e) }; drag.t = applyHandle(drag.h, drag.base, [snapE(x, e), snapE(y, e)], e); state.track = drag.t; forgetLines(state.track); draw(); return; }
@@ -1647,12 +2058,12 @@ export function mountArena(root) {
       drag.ptr = { px, py, gx, gy, snap: gridOn(e) };
     } else if (drag.kind === 'rotate') {
       let deg = Math.atan2(y - t.start.y, x - t.start.x) * 180 / Math.PI;
-      deg = e.shiftKey ? Math.round(deg) : Math.round(deg / 15) * 15;
+      deg = freeOf(e) ? Math.round(deg) : Math.round(deg / 15) * 15;
       t.start.theta = normDeg(deg);
     } else if (drag.kind === 'move-start') {
       t.start.x = clampX(snapE(x + drag.dx, e)); t.start.y = clampY(snapE(y + drag.dy, e));
     } else if (drag.kind === 'move-finish') {
-      t.finish = placeFinish(t, x + drag.dx, y + drag.dy, e.shiftKey);
+      t.finish = placeFinish(t, x + drag.dx, y + drag.dy, freeOf(e));
     } else if (drag.kind === 'move-item') {
       const item = listOf(t, sel.kind)[sel.i], o = drag.orig;
       // a lamp's centre lands on the grid; a box moves by whole grid steps (so a box on the grid stays on it)
@@ -1663,7 +2074,7 @@ export function mountArena(root) {
       else item.points = o.points.map(([px0, py0]) => [px0 + dx, py0 + dy]);
     } else if (drag.kind === 'box') {
       drag.ptr = { px, py, snap: gridOn(e) };
-      t.obstacles[drag.i].points = dragBox(drag.base, drag.h.hd, [x, y], { step: gridOn(e) ? gridStep : 0, angleStep: e.shiftKey ? 0 : 15 });
+      t.obstacles[drag.i].points = dragBox(drag.base, drag.h.hd, [x, y], { step: gridOn(e) ? gridStep : 0, angleStep: freeOf(e) ? 0 : 15 });
     } else if (drag.kind === 'obstacle') {
       const ob = t.obstacles.at(-1); const x0 = drag.x, y0 = drag.y;
       ob.points = [[x0, y0], [gx, y0], [gx, gy], [x0, gy]];
@@ -1673,6 +2084,25 @@ export function mountArena(root) {
   });
   const end = (e) => {
     if (!drag) return;
+    // A finger or pen lifted off the field, or a touch the browser took: nothing is changed (WCAG 2.5.2). The mouse
+    // keeps its old ways.
+    if (drag.finger) {
+      const r = canvas.getBoundingClientRect();
+      const off = e.type !== 'pointerup' || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      if (drag.kind === 'erase') {
+        const target = off ? null : eraseHover;
+        drag = null; eraseHover = null;
+        if (target) eraseAt(e, 0, 0, 0, 0, target); else draw();
+        return;
+      }
+      if (off && drag.kind !== 'stroke') { drag = null; state.track = JSON.parse(shownSnap); syncSel(); draw(); return; }
+      // a handle lands where the finger was before it rolled off as it lifted
+      if (drag.kind === 'handle' && drag.samples?.length > 1) {
+        const [sx, sy] = stablePoint([...drag.samples, [e.timeStamp, e.clientX - r.left, e.clientY - r.top]], e.timeStamp);
+        const [wx, wy] = view.world(sx, sy).map(v => Math.round(v));
+        drag.t = applyHandle(drag.h, drag.base, [snapE(wx, e), snapE(wy, e)], e);
+      }
+    }
     const t = drag.t;
     if (drag.kind === 'stroke' && e.type === 'pointerup') {
       // the last point lands on the grid point under the release
@@ -1699,6 +2129,11 @@ export function mountArena(root) {
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
+  // a finger switched the tool on its own: say so once the drag is over (the step it made would close the notice)
+  let switchNote = null;
+  const showSwitchNote = () => { if (switchNote) { toast(switchNote.text, switchNote.undo); switchNote = null; } };
+  canvas.addEventListener('pointerup', showSwitchNote);
+  canvas.addEventListener('pointercancel', showSwitchNote);
   canvas.addEventListener('pointerleave', () => { if (hover) { hover = null; draw(); } });
 
   // keyboard on the field: arrows move the selection (or the robot), Delete removes, Q / E turn the robot
@@ -1783,8 +2218,15 @@ export function mountArena(root) {
   let toastTimer = 0;
   const toastEl = root.querySelector('.toast');
   const armToast = () => { clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 20000); };
-  function toast(text) {
+  // undo: what the notice's Hoàn tác does (default: one step back)
+  let toastUndo = null;
+  function toast(text, undo = null) {
     out('toast').textContent = text;
+    toastUndo = undo;
+    // over the bottom of the field itself, never over the rows under it (the drawing buttons, the zoom row); over the
+    // whole screen at the top of the field (the zoom buttons sit at its bottom)
+    if (drawFull) { toastEl.style.top = '8px'; toastEl.style.bottom = 'auto'; }
+    else { toastEl.style.top = ''; toastEl.style.bottom = Math.max(10, $('.field-wrap').clientHeight - (canvas.offsetTop + canvas.offsetHeight) + 10) + 'px'; }
     toastEl.hidden = false;
     armToast();
   }
@@ -1793,7 +2235,19 @@ export function mountArena(root) {
   toastEl.addEventListener('focusin', () => clearTimeout(toastTimer));
   toastEl.addEventListener('pointerleave', armToast);
   toastEl.addEventListener('focusout', armToast);
-  $('[data-act="toast-undo"]').onclick = () => { travel(-1); canvas.focus(); };
+  {
+    // like Lùi điểm and Xong nét: a finger acts on release (right after a drag the browser may send no click)
+    const b = $('[data-act="toast-undo"]');
+    let tappedAt = -1e9;
+    const run = () => { if (toastUndo) { const u = toastUndo; toastUndo = null; u(); hideToast(); } else travel(-1); };
+    b.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'mouse' || toastEl.hidden) return;
+      const r = b.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+      tappedAt = e.timeStamp; run();
+    });
+    b.addEventListener('click', (e) => { if (e.timeStamp - tappedAt < 1500) return; run(); canvas.focus(); });
+  }
 
   $('[data-act="delsel"]').onclick = deleteSel;
   val('pick').onchange = () => { const v = val('pick').value; sel = v === '' ? null : { kind: tool, i: Number(v) }; syncSel(); draw(); };
@@ -1838,7 +2292,7 @@ export function mountArena(root) {
       ensureInk(t, 'black'); ensureInk(t, 'white');
       val('ink').value = f === 'black' ? 'white' : 'black';
       commit(t); syncGridMenu();
-      toast(f === 'black' ? 'Nền đen, vạch trắng: mắt dò thấy vạch sáng hơn nền, code dò line phải đổi theo.' : 'Nền trắng, vạch đen.');
+      toast(f === 'black' ? 'Nền đen, vạch trắng: vạch sáng hơn nền, code dò line cần đổi theo.' : 'Nền trắng, vạch đen.');
     } else if (v === 'size') {
       const got = await sizeBox(state.track.size);
       if (!got) return;

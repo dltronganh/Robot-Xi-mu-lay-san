@@ -20,11 +20,11 @@ Mô phỏng robot chạy ngay trong trình duyệt: miễn phí, mở, không c�
 
 ## Ba phần
 
-- **1 · Code**: viết code kiểu Arduino (C) cho bo Uno, có hai bài dò line mẫu (cơ bản và nâng cao) để so sánh.
-- **2 · Sân**: vẽ vạch (tay, thẳng, cung nối tiếp, đường cong, vòng tròn, lưới; bắt điểm, gõ số), sửa bằng tay nắm, tẩy; đặt xe,
-  vạch đích, vật cản, đèn; chọn mức mô phỏng từ "lý tưởng" tới "gần thật"; bấm **Chạy** và xem kết quả.
-- **3 · Xưởng**: chỉnh kích thước xe, bánh, motor, pin, số mắt dò line, gắn tới ba cảm biến siêu âm; nối dây trên sơ đồ bo Arduino.
+- **1 · Xưởng**: chỉnh kích thước xe, bánh, motor, pin, số mắt dò line, gắn tới ba cảm biến siêu âm; nối dây trên sơ đồ bo Arduino.
   Bảng dây dùng được để lắp robot thật.
+- **2 · Code**: viết code kiểu Arduino (C) cho bo Uno, có hai bài dò line mẫu (cơ bản và nâng cao) để so sánh.
+- **3 · Sân**: vẽ vạch (tay, thẳng, cung nối tiếp, đường cong, vòng tròn, lưới; bắt điểm, gõ số), sửa bằng tay nắm, tẩy; đặt xe,
+  vạch đích, vật cản, đèn; chọn mức mô phỏng từ "lý tưởng" tới "gần thật"; bấm **Chạy** và xem kết quả.
 
 ## Góp ý
 

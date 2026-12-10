@@ -2,7 +2,7 @@
 
 [← Mục lục](README.md)
 
-Sân là bản đồ nhìn từ trên xuống, đơn vị milimét (mm). Sân mẫu rộng 1800 × 1400 mm. Mọi công cụ nằm ở tab **2 · Sân**.
+Sân là bản đồ nhìn từ trên xuống, đơn vị milimét (mm). Sân mẫu rộng 1800 × 1400 mm. Mọi công cụ nằm ở tab **3 · Sân**.
 
 ![Hàng công cụ và hàng tuỳ chọn của Vẽ đường](anh/san-thanh-cong-cu.png)
 

@@ -9,7 +9,7 @@ Có hai kiểu lưu:
 
 ## Lưu sân thành tệp
 
-1. Ở tab **2 · Sân**, bấm nút **Sân** (góc phải hàng nút).
+1. Ở tab **3 · Sân**, bấm nút **Sân** (góc phải hàng nút).
 2. Chọn **Lưu sân vào máy**.
 
    ![Menu Sân, mục Lưu sân vào máy](anh/luu-san-menu.png)
@@ -23,7 +23,7 @@ Tệp **không** chứa: code, robot, mức mô phỏng, seed, giới hạn th�
 
 ## Lưu cả code và robot
 
-- **Robot**: tab **3 · Xưởng** → mở **Nâng cao: tệp robot (JSON)** ở cuối trang → **Lưu (.json)**. Trình duyệt tải về `robot.json`.
+- **Robot**: tab **1 · Xưởng** → mở **Nâng cao: tệp robot (JSON)** ở cuối trang → **Lưu (.json)**. Trình duyệt tải về `robot.json`.
 - **Code**: chưa có nút lưu code thành tệp. Cách làm: bấm vào khung code, **Ctrl+A** (chọn hết), **Ctrl+C** (chép), rồi dán vào một tệp
   chữ, ví dụ `bai-1.ino` hoặc `bai-1.txt`.
 

@@ -4,7 +4,7 @@ Robot Xi-mu-lây-sần là trang mô phỏng robot dò line, chạy ngay trong t
 
 **Mở trang:** <https://dltronganh.github.io/Robot-Xi-mu-lay-san/>
 
-Trang có ba phần, chọn ở thanh trên cùng: **1 · Code**, **2 · Sân**, **3 · Xưởng**.
+Trang có ba phần, chọn ở thanh trên cùng: **1 · Xưởng**, **2 · Code**, **3 · Sân**.
 
 ![Trang Sân: bên trái là sân, bên phải là nút Chạy và Kết quả](anh/san-tong-quan.png)
 
