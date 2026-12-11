@@ -13,24 +13,28 @@ Thanh công cụ có ba hàng:
    | Công cụ | Dùng để |
    |---|---|
    | **Vẽ đường** | vẽ vạch cho robot chạy theo |
-   | **Sửa** | kéo tay nắm để sửa vạch đã vẽ; bấm một đoạn để đổi kiểu, màu, độ dày vạch kẻ của nó |
-   | **Tẩy** | xoá một đoạn vạch (hoặc cả vạch), đích, đèn, vật cản |
+   | **Sửa** | dời mọi thứ trên sân (xe, đích, vật cản, đèn) và sửa vạch đã vẽ (kéo tay nắm); bấm một thứ để chọn và chỉnh số của nó |
+   | **Tẩy** | xoá một đoạn vạch (hoặc cả vạch), đích, đèn, vật cản (xe xuất phát thì không xoá, chỉ dời) |
    | **Đặt: Xe** | đặt chỗ và hướng xe lúc bắt đầu |
    | **Đặt: Đích** | đặt vạch đích (xe chạm là hoàn thành) |
    | **Đặt: Vật cản** | thêm hộp chắn đường (cho siêu âm), đổi cỡ, xoay |
    | **Đặt: Đèn** | thêm đèn chiếu xuống sân |
+
+   Các nút **Đặt** dùng để **thêm** (và kéo thứ cùng loại). Muốn dời hay xoá bất cứ thứ gì thì chọn **Sửa** hay **Tẩy** trước, rồi
+   bấm vào thứ đó.
 
    Bên phải có **Hoàn tác**, **Làm lại** và menu **Sân**.
 2. **Tuỳ chọn** của công cụ đang chọn (đổi theo công cụ).
 3. **Bắt điểm**, dùng chung cho mọi công cụ (Tẩy không cần nên hàng này mờ đi).
 
 Dòng chữ ngay trên sân luôn nhắc bước tiếp theo phải làm gì; nút **?** ở cuối dòng mở thêm một dòng (phím tắt, mẹo). Trên điện
-thoại, hàng 2 và 3 gập lại sau nút **Tuỳ chọn** để sân hiện ngay trong màn đầu; các công cụ nằm trên một dải kéo ngang; nút **Chạy**
-nằm trên thanh ở đáy màn hình.
+thoại, hàng 2 và 3 gập lại sau nút **Tuỳ chọn** để sân hiện ngay trong màn đầu; các công cụ nằm trên một dải kéo ngang (mép nào còn
+nút thì mờ dần và có nút **‹** hay **›** để cuộn); nút **Chạy** nằm trên thanh ở đáy màn hình.
 
-**Điện thoại: sân khoá để cuộn.** Sân mới mở đang khoá: kéo một ngón trên sân là cuộn trang, không vẽ nhầm. Bấm **Mở khoá để vẽ**
-(dưới sân) để vẽ, sửa: khi đó một ngón vẽ, hai ngón dời và phóng sân. Bấm **Khoá lại để cuộn** khi xong. Chuột và bút trên máy tính
-không bị khoá.
+**Điện thoại: "Vẽ trên sân".** Ở trang thường, một ngón trên sân là cuộn trang, không vẽ nhầm. Bấm **Vẽ trên sân** (dưới sân): sân
+phủ cả màn hình, một ngón vẽ, hai ngón dời và phóng sân; hàng dưới có **Lùi điểm**, **Bắt** (bật/tắt bắt điểm), **Xong nét**. Bấm **✕**
+hay nút Quay lại của điện thoại để ra. Trên điện thoại mỗi điểm đặt bằng **chạm, kéo, thả** (nhấc ngón mới có điểm). Bút cảm ứng vẽ
+được ngay, không cần vào chế độ này. Chuột trên máy tính không bị khoá.
 
 **Lúc xe đang chạy** thì không sửa được sân: hàng tuỳ chọn mờ đi; bấm một công cụ thì xe tạm dừng trước. Sửa sân sau khi chạy thì ô
 Kết quả mờ đi kèm dòng "Sân đã đổi, bấm Chạy để chấm lại".
@@ -112,16 +116,25 @@ từng 1 mm, mặc định 200 × 200) và giữa chúng là nút **ổ khoá**:
 
 ### Sửa (công cụ riêng trên hàng 1)
 
-1. Bấm **Sửa**. Mọi vạch hiện **tay nắm** màu tím.
+**Sửa** dùng cho mọi thứ trên sân: vạch, xe, đích, vật cản, đèn.
+
+1. Bấm **Sửa**. Mọi vạch hiện **tay nắm** màu tím (trên điện thoại: chạm một vạch trước, chỉ vạch đó hiện tay nắm).
 2. Kéo tay nắm:
    - **ô vuông**: dời một điểm (các đoạn hai bên đi theo);
    - **chấm tròn** trên cung hay vòng tròn: đổi độ cong, đổi bán kính;
    - **hình thoi**: chỉnh đường cong; ở lưới có hai hình thoi, một đổi **dài** của ô, một đổi **rộng** của ô.
 3. **Bấm lên một đoạn** (không phải tay nắm) để chọn nó: đoạn có viền xanh, hàng tuỳ chọn hiện **Kiểu**, **Màu**, **Độ dày vạch kẻ** của đoạn
    đó và nút **Xoá đoạn này**. Ví dụ muốn bỏ một khe: chọn đoạn khe, đổi **Kiểu** sang **Liền**.
-4. Mỗi lần kéo hay đổi là một bước hoàn tác.
+4. **Kéo xe, đích, vật cản hay đèn** để dời nó. Bấm vào nó để chọn: hàng tuỳ chọn hiện số của nó (vị trí và hướng xe, bề ngang và
+   góc đích, độ sáng đèn, nút xoá), y như khi chọn nút của nó. Xe đang chọn có chấm tròn trước mũi để xoay; vật cản đang chọn có tay
+   nắm đổi cỡ, xoay. Phím mũi tên dời thứ đang chọn 10 mm.
+5. Khi tay nắm của vạch nằm đè lên một vật (ví dụ điểm đầu vạch ngay dưới xe), **tay nắm của vạch được ưu tiên**; bấm vào thân vật ở chỗ
+   khác để chọn vật.
+6. Mỗi lần kéo hay đổi là một bước hoàn tác.
 
 ![Sửa: tay nắm trên đoạn thẳng, cung, đường cong, lưới, vòng tròn](anh/ve-sua.png)
+
+![Sửa: bấm vào xe để chọn, hàng tuỳ chọn hiện vị trí và hướng xe](anh/sua-chon-xe.png)
 
 Chưa làm được: dời cả một vạch một lần (mới dời từng điểm), xoay lưới.
 
@@ -199,7 +212,7 @@ nhắc màu vàng.
 3. Bấm vào hộp để chọn, kéo để dời.
 4. **Đổi cỡ, xoay**: rê chuột gần hộp, tay nắm hiện ra. Kéo **ô vuông** ở góc hoặc **hình thoi** giữa cạnh để đổi cỡ (cạnh đối diện
    đứng yên, cỡ bắt theo ô ẩn). Kéo **chấm tròn** phía trên hộp để xoay (mỗi nấc 15°; giữ Shift: tự do, không bắt).
-5. Xoá: dấu **×** cạnh hộp, phím **Delete**, nút **Xoá vật cản này**, hoặc Tẩy.
+5. Xoá: dấu **×** cạnh hộp, phím **Delete**, nút **Xoá vật cản này**, hoặc Tẩy. Dời, đổi cỡ, xoay cũng làm được bằng **Sửa**.
 
 Robot có cảm biến siêu âm sẽ "thấy" vật cản.
 
@@ -219,13 +232,14 @@ như không. Con số này là giả định, chưa đo trên linh kiện thật
 ## 6. Tẩy
 
 1. Bấm **Tẩy**.
-2. Rê chuột lên vạch: phần sắp xoá **sáng đỏ**.
+2. Rê chuột lên vạch hay vật: phần sắp xoá **sáng đỏ**. (Trên điện thoại: chạm thì sáng đỏ, nhấc ngón mới xoá; nhấc ra ngoài sân là thôi.)
 3. Bấm để xoá **một đoạn** (một cạnh thẳng, một cung, một đường cong, một nét tay). Xoá đoạn ở giữa thì vạch tách đôi.
 4. Hàng tuỳ chọn có hai nút **Xoá một đoạn** / **Xoá cả vạch**. Chọn **Xoá cả vạch** để xoá cả vạch;
    **Xoá một đoạn** để xoá một đoạn. Giữ Shift ở Tẩy không làm gì khác (Shift chỉ có nghĩa "tự do, không bắt điểm").
    Lưới và vòng tròn luôn xoá cả cái.
 
-Tẩy cũng xoá đích, đèn, vật cản. Mỗi lần xoá là một bước hoàn tác.
+Tẩy cũng xoá đích, đèn, vật cản. **Xe xuất phát không xoá được** (sân nào cũng cần xe): bấm vào xe thì có dòng nhắc, muốn dời xe
+thì dùng **Sửa** hay **Xe**. Mỗi lần xoá là một bước hoàn tác.
 
 ![Tẩy: đoạn thẳng đứng sáng đỏ trước khi xoá](anh/tay-xoa.png)
 

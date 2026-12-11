@@ -57,8 +57,8 @@ mẫu là mức mắt báo khi thấy vạch đen: kiểm tra mô-đun mắt c�
 đáy màn hình. Vẽ sân chính xác và nối dây thì làm trên máy tính dễ hơn.
 
 **Trên điện thoại, cuộn trang thì vẽ nhầm một vạch lên sân?**
-Bản mới sửa rồi: sân mở ra đang **khoá**, kéo một ngón trên sân là cuộn trang. Muốn vẽ thì bấm **Mở khoá để vẽ** dưới sân (khi đó
-một ngón vẽ, hai ngón dời và phóng sân); xong bấm **Khoá lại để cuộn**. Vạch đã lỡ vẽ: **Hoàn tác**, hoặc dùng **Tẩy**.
+Bản mới sửa rồi: ở trang thường, kéo một ngón trên sân là cuộn trang. Muốn vẽ thì bấm **Vẽ trên sân** dưới sân: sân phủ cả màn
+hình, một ngón vẽ, hai ngón dời và phóng sân; bấm **✕** để ra. Vạch đã lỡ vẽ: **Hoàn tác**, hoặc dùng **Tẩy**.
 
 **Sân của tôi khác sân mẫu?**
 Trang nhớ sân bạn đã sửa trong trình duyệt. Muốn sân mẫu lúc đầu: menu **Sân** → **Về sân mẫu** (hoàn tác được).

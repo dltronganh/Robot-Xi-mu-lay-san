@@ -40,5 +40,5 @@ Bạn sẽ: chọn một sân có sẵn, chọn một code có sẵn, bấm Ch�
 Mọi thứ bạn làm được **tự lưu trong trình duyệt** này. Đóng trang mở lại vẫn còn. Muốn quay về sân lúc đầu: menu **Sân** → **Về sân
 mẫu**.
 
-**Trên điện thoại:** sân mới mở đang **khoá**: kéo một ngón trên sân là cuộn trang, không vẽ nhầm. Muốn vẽ, sửa trên sân thì bấm nút
-**Mở khoá để vẽ** ngay dưới sân; xong bấm **Khoá lại để cuộn**.
+**Trên điện thoại:** ở trang thường, kéo một ngón trên sân là cuộn trang, không vẽ nhầm. Muốn vẽ, sửa trên sân thì bấm nút
+**Vẽ trên sân** ngay dưới sân: sân phủ cả màn hình; xong bấm **✕**.

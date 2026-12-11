@@ -183,7 +183,7 @@ export function weightPic(w, len = 56) {
  */
 export function rovingToolbar(bar) {
   const items = () => [...bar.querySelectorAll(':scope button, :scope .menu-wrap > button')]
-    .filter((b, i, all) => all.indexOf(b) === i && !b.disabled && b.offsetParent !== null && !b.closest('[role="menu"]'));
+    .filter((b, i, all) => all.indexOf(b) === i && !b.disabled && b.offsetParent !== null && !b.closest('[role="menu"]') && !b.hasAttribute('data-skip-roving'));
   function settle(active) {
     const list = items();
     const keep = active && list.includes(active) ? active : (list.find(b => b.tabIndex === 0) || list[0]);

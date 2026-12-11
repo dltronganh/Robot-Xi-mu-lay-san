@@ -99,6 +99,8 @@ export function mountArena(root) {
         <button type="button" data-act="dfredo" aria-label="Làm lại">${icon('redo-2')}</button>
       </div>
       <div class="toolbar main-tools" role="toolbar" aria-label="Công cụ làm sân">
+        <div class="ts-wrap">
+        <button type="button" class="ts-btn ts-prev" data-act="tsprev" data-skip-roving tabindex="-1" aria-hidden="true">‹</button>
         <div class="tool-scroll">
         <div class="seg tools tools-line" role="group" aria-label="Vạch">
           <button type="button" data-tool="draw" class="tool">${icon('pencil')}<span class="long">Vẽ đường</span><span class="short">Vẽ</span></button>
@@ -112,6 +114,8 @@ export function mountArena(root) {
           <button type="button" data-tool="obstacle" class="tool">${icon('box')}<span>Vật cản</span></button>
           <button type="button" data-tool="lamp" class="tool">${icon('lightbulb')}<span>Đèn</span></button>
         </div></span>
+        </div>
+        <button type="button" class="ts-btn ts-next" data-act="tsnext" data-skip-roving tabindex="-1" aria-hidden="true">›</button>
         </div>
         <span class="tb-push"></span>
         <span class="tgroup tb-actions">
@@ -522,20 +526,20 @@ export function mountArena(root) {
     if (drag || chain) forgetLines(state.track); // the track is being changed in place while drawing
     // the snap grid shows faintly while the field is being made with "Ô" on; never over a running robot
     const snapGrid = !running && snaps.grid && gridStep > 0 ? gridStep : 0;
-    view.drawTrack(state.track, { selected: sel, hover, finishOn: tool === 'finish', snapGrid });
+    view.drawTrack(state.track, { selected: sel, hover, finishOn: tool === 'finish' || (tool === 'edit' && editThing === 'finish'), snapGrid });
     // Before a run (or while placing it) the real-size robot stands on the start pose; during a run, the live pose.
-    const placing = tool === 'start' && !running && !(frame && frame.t > 0);
+    const placing = (tool === 'start' || (tool === 'edit' && editThing === 'start')) && !running && !(frame && frame.t > 0);
     if (frame && !placing) view.drawRobot(state.robot, frame);
     else view.drawRobotAt(state.robot, startPose(), { handle: placing });
     if (drag?.kind === 'stroke' && drag.ptr) drawMeasure(drag);
     if (running) return; // no previews, marks or handles over a running robot
-    if (tool === 'obstacle') view.handles(boxHandleList(), editHover, drag?.kind === 'box' ? drag.h : null);
+    if (tool === 'obstacle' || (tool === 'edit' && sel?.kind === 'obstacle')) view.handles(boxHandleList(), editHover, drag?.kind === 'box' ? drag.h : null);
     if ((drag?.kind === 'handle' || drag?.kind === 'box') && drag.ptr) {
       const text = handleText(drag);
       if (text) { measureOut(text, drag.ptr.px + 16, drag.ptr.py + 18); out('measure').textContent = text; }
     }
     if (clickMode() && lineHover) drawLinePreview();
-    if (tool === 'erase' && eraseHover) view.eraseMark(eraseHover.mark);
+    if (tool === 'erase' && eraseHover?.mark) view.eraseMark(eraseHover.mark);
     if (tool === 'edit' && editSel) { const o = selObj(); if (o) view.selectMark(selRuns()); }
     if (tool === 'edit') view.handles(shownHandles(state.track), editHover, drag?.kind === 'handle' ? drag.h : null, coarse.matches ? 1.5 : 1);
   }
@@ -742,8 +746,8 @@ export function mountArena(root) {
     start: ['Kéo thân xe để dời, kéo chấm tròn ở mũi xe để xoay.', 'Xoay bắt góc mỗi 15°; giữ Shift: tự do, không bắt. Bấm chỗ khác trên sân để đưa xe tới đó. Bàn phím: mũi tên dời 10 mm, Q / E xoay 15° (thêm Shift: 1 mm, 1°).'],
     obstacle: ['Kéo ở chỗ trống để thêm vật cản; kéo vật cản để dời. Rê gần cạnh: kéo ô vuông, hình thoi để đổi cỡ, chấm tròn để xoay.', 'Xoay bắt mỗi 15°, cỡ bắt theo ô; giữ Shift: tự do, không bắt. Xoá: bấm × cạnh vật đang chọn hoặc phím Delete.'],
     lamp: ['Bấm chỗ trống để thêm đèn. Bấm vào đèn để chọn, kéo để dời.', 'Xoá: bấm × cạnh đèn đang chọn hoặc phím Delete.'],
-    edit: ['Kéo tay nắm: ô vuông dời điểm, chấm tròn đổi độ cong hay bán kính, hình thoi đổi tay nắm cong hay cỡ ô lưới.', 'Mỗi lần kéo là một bước hoàn tác. Giữ Shift: tự do, không bắt điểm. Bấm lên một đoạn để chọn nó.'],
-    erase: ['Rê lên vạch: phần sắp xoá sáng đỏ. Bấm để xoá; chọn Xoá một đoạn hay Xoá cả vạch ở hàng trên.', 'Xoá đoạn ở giữa thì vạch tách đôi. Lưới và vòng tròn xoá cả cái. Mỗi lần xoá là một bước hoàn tác (Ctrl+Z).'],
+    edit: ['Kéo xe, đích, vật cản, đèn để dời; kéo tay nắm để sửa vạch. Bấm một thứ để chọn và chỉnh số.', 'Tay nắm: ô vuông dời điểm, chấm tròn đổi độ cong hay bán kính, hình thoi đổi tay nắm cong hay cỡ ô lưới. Tay nắm của vạch được ưu tiên hơn vật nằm dưới. Mỗi lần kéo là một bước hoàn tác. Giữ Shift: tự do, không bắt điểm.'],
+    erase: ['Rê lên vạch hay vật: phần sắp xoá sáng đỏ. Bấm để xoá; chọn Xoá một đoạn hay Xoá cả vạch ở hàng trên.', 'Xoá được vạch, đích, đèn, vật cản; xe xuất phát thì không (chỉ dời được). Xoá đoạn ở giữa thì vạch tách đôi. Lưới và vòng tròn xoá cả cái. Mỗi lần xoá là một bước hoàn tác (Ctrl+Z).'],
     finish: ['Bấm lên đường để đặt đích: vạch tự nằm cắt ngang đường. Kéo để dời.', 'Mỗi sân một đích; xe chạm vạch là về đích. Chưa đặt đích thì xe chỉ chạy thử, không tính hoàn thành. Bàn phím: mũi tên dời 10 mm, Q / E xoay 15° (thêm Shift: 1 mm, 1°), Delete xoá.'],
   };
   // Touch screens: the same hints without keys, mouse buttons or hovering (none of them exist on a phone)
@@ -752,8 +756,8 @@ export function mountArena(root) {
     obstacle: ['Kéo chỗ trống để thêm vật cản, kéo vật cản để dời. Chạm chọn rồi kéo tay nắm để đổi cỡ, xoay.',
       'Xoay bắt mỗi 15°, cỡ bắt theo ô. Xoá: chạm × cạnh vật đang chọn.'],
     lamp: [HINTS.lamp[0], 'Xoá: chạm × cạnh đèn đang chọn.'],
-    edit: ['Chạm một vạch để chọn, rồi kéo tay nắm của vạch đó.', 'Tay nắm: ô vuông dời điểm, chấm tròn đổi độ cong hay bán kính, hình thoi đổi tay nắm cong hay cỡ ô lưới. Nhấc ngón ra ngoài sân: trả về như cũ. Mỗi lần kéo là một bước hoàn tác.'],
-    erase: ['Chạm lên vạch: phần sẽ xoá sáng đỏ; nhấc ngón là xoá, nhấc ra ngoài sân là thôi.', 'Một đoạn hay Cả vạch: nút ở hàng dưới (hoặc trong Tuỳ chọn). Xoá đoạn ở giữa thì vạch tách đôi. Lưới và vòng tròn xoá cả cái. Mỗi lần xoá là một bước hoàn tác.'],
+    edit: ['Chạm vạch hay vật (xe, đích, đèn, vật cản) để chọn, rồi kéo nó hoặc tay nắm.', 'Tay nắm: ô vuông dời điểm, chấm tròn đổi độ cong hay bán kính, hình thoi đổi tay nắm cong hay cỡ ô lưới. Tay nắm của vạch được ưu tiên hơn vật nằm dưới. Nhấc ngón ra ngoài sân: trả về như cũ. Mỗi lần kéo là một bước hoàn tác.'],
+    erase: ['Chạm lên vạch: phần sẽ xoá sáng đỏ; nhấc ngón là xoá, nhấc ra ngoài sân là thôi.', 'Xe xuất phát không xoá được (chỉ dời được). Một đoạn hay Cả vạch: nút ở hàng dưới (hoặc trong Tuỳ chọn). Xoá đoạn ở giữa thì vạch tách đôi. Lưới và vòng tròn xoá cả cái. Mỗi lần xoá là một bước hoàn tác.'],
     finish: [HINTS.finish[0], 'Mỗi sân một đích; xe chạm vạch là về đích. Chưa đặt đích thì xe chỉ chạy thử, không tính hoàn thành.'],
   };
   const stripWhere = () => (MEASURE_STRIP_AT === 'below' ? 'dưới' : 'trên');
@@ -805,27 +809,51 @@ export function mountArena(root) {
     } else { const T = (touch && TOUCH_HINTS[tool]) || HINTS[tool]; h.textContent = T[0]; h.title = T[1]; }
     if (touch) { h.textContent = touchWords(h.textContent); h.title = touchWords(h.title); }
   }
+  // ---------- the tool row on a narrow screen: one scrolling row that shows there is more ----------
+  // An edge with more tools beyond it fades out and carries a "‹" or "›" button that scrolls on; the row is padded so
+  // the last tool in sight shows about half (a cut between two buttons looks like the end of the row); choosing a tool
+  // out of sight scrolls it in (Material Design, scrollable tabs; NN/g on horizontal scrolling).
+  const tsWrap = $('.ts-wrap'), tsRow = $('.tool-scroll');
+  const tsScrolls = () => getComputedStyle(tsRow).display === 'flex' && tsRow.scrollWidth > tsRow.clientWidth + 1;
+  function syncToolRow() {
+    const on = tsScrolls(), max = tsRow.scrollWidth - tsRow.clientWidth;
+    tsWrap.classList.toggle('can-left', on && tsRow.scrollLeft > 2);
+    tsWrap.classList.toggle('can-right', on && tsRow.scrollLeft < max - 2);
+  }
+  function peekToolRow() {
+    tsRow.style.paddingLeft = '';
+    if (!tsScrolls()) { syncToolRow(); return; }
+    // (the "›" button covers the last 44 px: the half-shown tool sits just left of it)
+    const W = tsRow.clientWidth - 44, base = parseFloat(getComputedStyle(tsRow).paddingLeft) || 0;
+    const tools = [...tsRow.querySelectorAll('button')].map(b => [b.offsetLeft, b.offsetWidth]);
+    for (let p = 0; p <= 40; p += 2) {
+      if (tools.some(([x0, w]) => W - p >= x0 + 0.35 * w && W - p <= x0 + 0.65 * w)) { tsRow.style.paddingLeft = base + p + 'px'; break; }
+    }
+    syncToolRow();
+  }
+  function showTool(name) {
+    if (!tsScrolls()) return;
+    const b = tsRow.querySelector(`[data-tool="${name}"]`), room = 40; // keep it clear of the arrow
+    if (!b) return;
+    if (b.offsetLeft - room < tsRow.scrollLeft) tsRow.scrollTo({ left: b.offsetLeft - room, behavior: 'smooth' });
+    else if (b.offsetLeft + b.offsetWidth + room > tsRow.scrollLeft + tsRow.clientWidth) tsRow.scrollTo({ left: b.offsetLeft + b.offsetWidth + room - tsRow.clientWidth, behavior: 'smooth' });
+  }
+  tsRow.addEventListener('scroll', syncToolRow, { passive: true });
+  $('[data-act="tsprev"]').onclick = () => tsRow.scrollBy({ left: -tsRow.clientWidth * 0.7, behavior: 'smooth' });
+  $('[data-act="tsnext"]').onclick = () => tsRow.scrollBy({ left: tsRow.clientWidth * 0.7, behavior: 'smooth' });
+  new ResizeObserver(peekToolRow).observe(tsRow);
+  document.fonts?.ready.then(peekToolRow);
   function setTool(name) {
     cancelTouch();
     if (chain && chain.t.pieces[chain.pi]?.segs.length > chain.n0) { finishChain(); toast('Đã xong nét đang vẽ.'); }
     if (chain || shape) finishChain();
     tool = name; sel = null;
     root.querySelectorAll('[data-tool]').forEach(x => { x.classList.toggle('on', x.dataset.tool === name); x.setAttribute('aria-pressed', x.dataset.tool === name); });
-    $('[data-ctx="draw"]').hidden = name !== 'draw';
-    $('[data-ctx="start"]').hidden = name !== 'start';
-    $('[data-ctx="item"]').hidden = !['lamp', 'obstacle'].includes(name);
-    $('[data-ctx="finish"]').hidden = name !== 'finish';
-    $('[data-ctx="erase"]').hidden = name !== 'erase';
-    $('[data-ctx="edit"]').hidden = name !== 'edit';
+    showTool(name);
+    editThing = null; syncCtx();
     out('snaprow').classList.toggle('off', name === 'erase'); // snapping means nothing to the eraser (its place is kept: the field does not jump)
     editSel = null; syncEditSel();
     eraseHover = null; editHover = null;
-    out('lampopts').hidden = name !== 'lamp';
-    if (name === 'lamp' || name === 'obstacle') {
-      const what = name === 'lamp' ? 'đèn' : 'vật cản';
-      out('addname').textContent = `Thêm ${what} giữa sân`;
-      out('listname').textContent = `Danh sách ${what}`;
-    }
     canvas.style.cursor = ['lamp', 'obstacle', 'start', 'finish', 'erase', 'edit'].includes(name) ? 'pointer' : 'crosshair';
     showHint();
     syncSel(); draw();
@@ -977,16 +1005,52 @@ export function mountArena(root) {
     const [hx, hy] = view.deleteHandle(sel.kind, item);
     return pxDist(px, py, hx, hy) <= xPx();
   }
-  /** A thing of another kind under the pointer (the car body, a lamp centre, a box): clicking it switches to its tool. */
-  function otherHit(t, x, y, px, py, finger = false) {
-    if (tool !== 'lamp') {
-      const i = (t.lights || []).findIndex(L => { const [cx, cy] = view.px(L.x, L.y); return pxDist(px, py, cx, cy) <= grabPx(); });
-      if (i >= 0) return { kind: 'lamp', i };
-    }
-    if (tool !== 'obstacle') { const i = hitItem(t, 'obstacle', x, y); if (i >= 0) return { kind: 'obstacle', i }; }
-    if (tool !== 'start' && t.start && view.robotHit(state.robot, startPose(), x, y, finger ? 0 : 8)) return { kind: 'start' };
-    if (tool !== 'finish' && t.finish && view.finishHit(t.finish, x, y)) return { kind: 'finish' };
+  /** The thing under the pointer for Sửa: a lamp by its centre, a box by its shape, the finish line, the car's body
+   * (a little slack for a mouse, none for a finger that may mean a line next to it). {kind, i?} or null. */
+  function thingAt(t, x, y, px, py, finger = false) {
+    const i = (t.lights || []).findIndex(L => { const [cx, cy] = view.px(L.x, L.y); return pxDist(px, py, cx, cy) <= grabPx(); });
+    if (i >= 0) return { kind: 'lamp', i };
+    const b = hitItem(t, 'obstacle', x, y); if (b >= 0) return { kind: 'obstacle', i: b };
+    if (t.finish && view.finishHit(t.finish, x, y)) return { kind: 'finish' };
+    if (t.start && view.robotHit(state.robot, startPose(), x, y, finger ? 0 : 8)) return { kind: 'start' };
     return null;
+  }
+  /** The car's turning handle (the dot ahead of its nose) under the pointer. */
+  // (a line next to the dot wins when the press is nearer the line's edge than the dot, outside the dot itself: the dot
+  // sits just ahead of the nose, often over the line the car stands on)
+  function turnHandleHit(px, py, x, y) {
+    const [hx, hy] = view.rotateHandle(state.robot, startPose()), d = pxDist(px, py, hx, hy);
+    if (d > (coarse.matches ? 22 : 16)) return false;
+    const runs = flattenTrack(state.track);
+    if (!runs.length) return true;
+    const n = new LineIndex(runs).nearest(x, y, 60 / view.scale);
+    if (n.dist === Infinity) return true;
+    const w = runs[n.run].seg[n.i]?.width ?? 20, lineD = Math.max(0, n.dist - w / 2) * view.scale;
+    return d <= Math.max(8, lineD); // the dot itself (its drawn size) always turns the car
+  }
+  // In Sửa the chosen thing: 'start' or 'finish' (a lamp or a box is sel, as in their own tools). Choosing one drops
+  // the chosen line, and the other way round. The options row shows what is chosen.
+  let editThing = null;
+  function chooseThing(th) {
+    editThing = th && (th.kind === 'start' || th.kind === 'finish') ? th.kind : null;
+    sel = th && (th.kind === 'lamp' || th.kind === 'obstacle') ? { kind: th.kind, i: th.i } : null;
+    if (th) { editSel = null; syncEditSel(); }
+    syncCtx();
+  }
+  /** Which options row shows: the tool's own, or in Sửa the chosen thing's. */
+  function syncCtx() {
+    const ctx = tool === 'edit' ? (sel ? 'item' : editThing || 'edit') : (tool === 'lamp' || tool === 'obstacle') ? 'item' : tool;
+    for (const k of ['draw', 'start', 'item', 'finish', 'erase', 'edit']) $(`[data-ctx="${k}"]`).hidden = ctx !== k;
+    const kind = tool === 'edit' ? sel?.kind : tool;
+    out('lampopts').hidden = kind !== 'lamp';
+    // in Sửa the row edits the chosen thing only: no "add one", no list of them
+    $('[data-act="additem"]').hidden = tool === 'edit';
+    $('[data-o="listname"]').closest('label').hidden = tool === 'edit';
+    if (kind === 'lamp' || kind === 'obstacle') {
+      const what = kind === 'lamp' ? 'đèn' : 'vật cản';
+      out('addname').textContent = `Thêm ${what} giữa sân`;
+      out('listname').textContent = `Danh sách ${what}`;
+    }
   }
   function deleteSel() {
     if (!sel) return;
@@ -1010,6 +1074,8 @@ export function mountArena(root) {
     }
     syncLamp(sel && sel.kind === 'lamp' ? item : null);
     syncFinish();
+    if (editThing === 'finish' && !state.track.finish) editThing = null;
+    if (tool === 'edit') syncCtx();
     syncDrawFull();
     const s = state.track.start || { x: 0, y: 0, theta: 0 };
     val('sx').value = s.x; val('sy').value = s.y; val('sth').value = s.theta || 0;
@@ -1446,6 +1512,9 @@ export function mountArena(root) {
     const box = out('dfctx'), item = sel && listOf(state.track, sel.kind)[sel.i];
     let acts = [], arrows = false;
     if (tool === 'edit' && editSel) acts = [['[data-act="es-del"]', 'Xoá đoạn này']];
+    else if (tool === 'edit' && editThing === 'start') { acts = [['[data-rot="-15"]', '⟲ 15°', 'Xoay trái 15°'], ['[data-rot="15"]', '⟳ 15°', 'Xoay phải 15°']]; arrows = true; }
+    else if (tool === 'edit' && editThing === 'finish' && state.track.finish) { acts = [['[data-frot="-15"]', '⟲ 15°', 'Xoay trái 15°'], ['[data-frot="15"]', '⟳ 15°', 'Xoay phải 15°'], ['[data-act="delfinish"]', 'Xoá', 'Xoá đích']]; arrows = true; }
+    else if (tool === 'edit' && item) { acts = [['[data-act="delsel"]', 'Xoá', sel.kind === 'lamp' ? 'Xoá đèn này' : 'Xoá vật cản này']]; arrows = true; }
     else if (tool === 'erase') acts = [['[data-erase="seg"]', 'Một đoạn', 'pressed'], ['[data-erase="piece"]', 'Cả vạch', 'pressed']];
     else if (tool === 'start') { acts = [['[data-rot="-15"]', '⟲ 15°', 'Xoay trái 15°'], ['[data-rot="15"]', '⟳ 15°', 'Xoay phải 15°']]; arrows = true; }
     else if (tool === 'finish' && state.track.finish) { acts = [['[data-frot="-15"]', '⟲ 15°', 'Xoay trái 15°'], ['[data-frot="15"]', '⟳ 15°', 'Xoay phải 15°'], ['[data-act="delfinish"]', 'Xoá', 'Xoá đích']]; arrows = true; }
@@ -1720,10 +1789,13 @@ export function mountArena(root) {
     }
     const oi = linesOnly ? -1 : hitItem(t, 'obstacle', x, y);
     if (oi >= 0) return { kind: 'obstacle', i: oi, mark: { obstacle: t.obstacles[oi] } };
+    // the start car is never erased (a field always has one): a press on it only says so
+    if (!linesOnly && t.start && view.robotHit(state.robot, startPose(), x, y, isFinger(e) ? 0 : 8)) return { kind: 'start', mark: null };
     return null;
   }
   function eraseAt(e, x, y, px, py, target = eraseTarget(e, x, y, px, py)) {
     if (!target) return;
+    if (target.kind === 'start') { toast('Xe xuất phát không xoá được, chỉ dời được (bằng Sửa hoặc Xe).'); return; }
     let t;
     if (target.kind === 'seg') t = eraseSegment(state.track, target.pi, target.si);
     else if (target.kind === 'piece') t = erasePiece(state.track, target.pi);
@@ -1901,7 +1973,7 @@ export function mountArena(root) {
     return -1;
   }
   /** Boxes whose handles show: the one chosen and the one under the pointer. */
-  const boxesShown = () => [...new Set([sel?.kind === 'obstacle' ? sel.i : -1, boxHover].filter(i => i >= 0 && state.track.obstacles?.[i]))];
+  const boxesShown = () => [...new Set([sel?.kind === 'obstacle' ? sel.i : -1, tool === 'obstacle' ? boxHover : -1].filter(i => i >= 0 && state.track.obstacles?.[i]))];
   function boxHandleList() {
     const out = [];
     for (const i of boxesShown()) {
@@ -1932,28 +2004,6 @@ export function mountArena(root) {
     if (running || e.button !== 0) return;
     const { x, y, px, py, gx, gy } = at(e);
     const t = clone(state.track);
-    // Click straight on a thing to pick it, whatever tool is on (not while drawing: lines may cross lamps and boxes).
-    // A finger only while placing things (Xe, Đích, Vật cản, Đèn), touching the thing itself (the car's body, no
-    // slack), and it says so with a way back; in Sửa a finger always works on the lines (they run under the car and
-    // the flag of the sample field, so a finger meant for a line used to move the car).
-    const finger = isFinger(e), PLACING = ['start', 'finish', 'lamp', 'obstacle'];
-    if (tool !== 'draw' && tool !== 'erase' && !hitDelete(px, py) && (!finger || PLACING.includes(tool))) {
-      const other = otherHit(t, x, y, px, py, finger);
-      if (other) {
-        if (finger) {
-          const was = tool, before = shownSnap;
-          switchNote = { text: `Đã chuyển sang ${TOOL_NAMES[other.kind]}.`, undo: () => { if (shownSnap !== before) travel(-1); setTool(was); } };
-        }
-        setTool(other.kind);
-        if (other.kind === 'start') { const s = t.start; drag = { kind: 'move-start', t, dx: s.x - x, dy: s.y - y }; }
-        else if (other.kind === 'finish') drag = { kind: 'move-finish', t, dx: t.finish.x - x, dy: t.finish.y - y };
-        else { sel = { kind: other.kind, i: other.i }; drag = { kind: 'move-item', t, x, y, orig: clone(listOf(t, other.kind)[other.i]), moved: false }; }
-        drag.finger = isFinger(e);
-        canvas.setPointerCapture(e.pointerId);
-        state.track = drag.t; syncSel(); draw();
-        return;
-      }
-    }
     // a finger has no hover: the preview and its numbers jump to where it lands
     if (clickMode()) { lineDown(e, px, py); if (e.pointerType !== 'mouse') lineMove(e, x, y, px, py); return; }
     // the eraser: a mouse press erases at once (it showed what while hovering); a finger lights up what it would erase,
@@ -1965,10 +2015,27 @@ export function mountArena(root) {
       canvas.setPointerCapture(e.pointerId); draw();
       return;
     }
+    // Sửa works on everything on the field (verb first, then the thing; the place tools only add new things). One rule
+    // for mouse and finger, in this order: a line's handle; the chosen box's own handles, its ×, the chosen car's turning
+    // handle; a thing's body (car, finish, lamp, box), which is then chosen and moves with the drag; a line, chosen.
     if (tool === 'edit') {
       const h = handleAt(px, py);
-      if (h) { drag = { kind: 'handle', h, base: clone(state.track), t: clone(state.track), finger: isFinger(e), samples: [[e.timeStamp, px, py]] }; canvas.setPointerCapture(e.pointerId); state.track = drag.t; draw(); }
-      else { const s2 = editSelTarget(e, x, y, px, py); editSel = s2 ? { pi: s2.pi, si: s2.si } : null; syncEditSel(); draw(); }
+      if (h) { drag = { kind: 'handle', h, base: clone(state.track), t: clone(state.track), finger: isFinger(e), samples: [[e.timeStamp, px, py]] }; canvas.setPointerCapture(e.pointerId); state.track = drag.t; draw(); return; }
+      const bh = sel?.kind === 'obstacle' && boxHandleAt(px, py);
+      if (bh) drag = { kind: 'box', t, i: bh.pi, h: bh, base: clone(t.obstacles[bh.pi].points) };
+      else if (hitDelete(px, py)) { deleteSel(); return; }
+      else if (editThing === 'start' && turnHandleHit(px, py, x, y)) drag = { kind: 'rotate', t };
+      else {
+        const th = thingAt(t, x, y, px, py, isFinger(e));
+        if (!th) { chooseThing(null); const s2 = editSelTarget(e, x, y, px, py); editSel = s2 ? { pi: s2.pi, si: s2.si } : null; syncEditSel(); draw(); return; }
+        chooseThing(th);
+        if (th.kind === 'start') { const st = t.start; drag = { kind: 'move-start', t, dx: st.x - x, dy: st.y - y }; }
+        else if (th.kind === 'finish') drag = { kind: 'move-finish', t, dx: t.finish.x - x, dy: t.finish.y - y };
+        else drag = { kind: 'move-item', t, x, y, orig: clone(listOf(t, th.kind)[th.i]), moved: false };
+      }
+      drag.finger = isFinger(e);
+      canvas.setPointerCapture(e.pointerId);
+      state.track = drag.t; syncSel(); draw();
       return;
     }
     if (tool === 'draw') {
@@ -2029,7 +2096,7 @@ export function mountArena(root) {
     if (drag?.kind === 'handle' && drag.finger) { drag.samples.push([e.timeStamp, px, py]); while (drag.samples.length > 2 && drag.samples[1][0] < e.timeStamp - 400) drag.samples.shift(); }
     if (!drag && clickMode()) { if (tap?.id === e.pointerId && tap.type !== 'mouse') tapSamples(e); lineMove(e, x, y, px, py); return; }
     if (!drag && tool === 'erase') { eraseHover = eraseTarget(e, x, y, px, py); canvas.style.cursor = eraseHover ? 'pointer' : 'default'; draw(); return; }
-    if (!drag && tool === 'edit') { const h = handleAt(px, py); editHover = h; canvas.style.cursor = h ? 'move' : 'default'; draw(); return; }
+    if (!drag && tool === 'edit') { const h = handleAt(px, py); editHover = h; canvas.style.cursor = h || thingAt(state.track, x, y, px, py) ? 'move' : 'default'; draw(); return; }
     if (drag?.kind === 'handle') { drag.ptr = { px, py, snap: gridOn(e) }; drag.t = applyHandle(drag.h, drag.base, [snapE(x, e), snapE(y, e)], e); state.track = drag.t; forgetLines(state.track); draw(); return; }
     if (!drag) {
       // hover: show a lamp's label only when pointed at, so overlapping lamps do not clutter the field
@@ -2129,11 +2196,6 @@ export function mountArena(root) {
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
-  // a finger switched the tool on its own: say so once the drag is over (the step it made would close the notice)
-  let switchNote = null;
-  const showSwitchNote = () => { if (switchNote) { toast(switchNote.text, switchNote.undo); switchNote = null; } };
-  canvas.addEventListener('pointerup', showSwitchNote);
-  canvas.addEventListener('pointercancel', showSwitchNote);
   canvas.addEventListener('pointerleave', () => { if (hover) { hover = null; draw(); } });
 
   // keyboard on the field: arrows move the selection (or the robot), Delete removes, Q / E turn the robot
@@ -2142,14 +2204,15 @@ export function mountArena(root) {
     // Shift means free, not snapped, here too: 1 mm and 1 degree instead of 10 mm and 15 degrees
     const step = e.shiftKey ? 1 : 10, turn = e.shiftKey ? 1 : 15;
     const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
-    if (tool === 'start') {
+    const actsOn = k => tool === k || (tool === 'edit' && editThing === k); // the car's tool, or Sửa with the car chosen
+    if (actsOn('start')) {
       const s = state.track.start || { x: 0, y: 0, theta: 0 };
       if (d) { e.preventDefault(); setStart({ x: s.x + d[0], y: s.y + d[1] }); }
       else if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); setStart({ theta: (s.theta || 0) + turn }); }
       else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setStart({ theta: (s.theta || 0) - turn }); }
       return;
     }
-    if (tool === 'finish') {
+    if (actsOn('finish')) {
       const f = state.track.finish;
       if (!f) return;
       if (d) { e.preventDefault(); setFinish({ x: clampX(f.x + d[0]), y: clampY(f.y + d[1]) }); }
